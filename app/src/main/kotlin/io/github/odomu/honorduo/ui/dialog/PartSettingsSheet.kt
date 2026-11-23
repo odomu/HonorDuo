@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.odomu.honorduo.R
+import io.github.odomu.honorduo.hook.statusbar.ClockTicker
 import io.github.odomu.honorduo.model.ModuleSettings
 import io.github.odomu.honorduo.model.Prefs
 import io.github.odomu.honorduo.model.StatusAppearance
@@ -51,6 +52,7 @@ import io.github.odomu.honorduo.ui.control.contentControlsFor
 import io.github.odomu.honorduo.ui.control.roleColorsForPart
 import io.github.odomu.honorduo.ui.control.slidersForEditor
 import io.github.odomu.honorduo.ui.manager.SettingsStore
+import java.util.Calendar
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -77,6 +79,7 @@ internal fun PartSettingsSheet(
     val rows = slidersForEditor(part)
     val controls = contentControlsFor(part)
     var showDigitColorDialog by remember { mutableStateOf(false) }
+    var showPatternDialog by remember { mutableStateOf(false) }
     val colors = when (part) {
         SettingsPart.Battery ->
             listOf(RoleColor.Low, RoleColor.Charging, RoleColor.Critical)
@@ -114,7 +117,12 @@ internal fun PartSettingsSheet(
                         .padding(horizontal = 4.dp),
                 ) {
                     if (compact) preview?.invoke()
-                    controls.forEach { control -> ContentControlRow(control, settings, update, ringSettings) }
+                    controls.forEach { control ->
+                        ContentControlRow(
+                            control, settings, update, ringSettings,
+                            onOpenPatternDialog = { showPatternDialog = true },
+                        )
+                    }
                     if (rows.isEmpty() && colors.isEmpty() && controls.isEmpty()) {
                         Text(
                             text = stringResource(R.string.drawing_settings_none),
@@ -222,6 +230,16 @@ internal fun PartSettingsSheet(
                     onDismiss = { showDigitColorDialog = false },
                 )
             }
+
+            if (showPatternDialog) {
+                ClockPatternDialog(
+                    value = settings.clockPattern,
+                    weekdayFormat = settings.clockWeekdayFormat,
+                    weatherStyle = settings.clockWeatherStyle,
+                    onApply = { value -> update { it.setClockPattern(value) } },
+                    onDismiss = { showPatternDialog = false },
+                )
+            }
         }
     }
 }
@@ -237,7 +255,19 @@ internal fun ClockDigitColorDialog(
 ) {
     var onDark by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(0) }
-    val sample = StatusState.sClockBarText.ifEmpty { StatusState.sClockText }.ifEmpty { "19:41:05" }
+    // The colours index a position in the clock's first line, so the sample has to be
+    // that line: under a pattern it is the pattern's own first line, not the system's
+    // time, or the digits picked here would colour other characters than the ones shown.
+    val sample = if (settings.clockPatternOn && settings.clockPatternAuthored) {
+        ClockTicker.formatPattern(
+            Calendar.getInstance().time,
+            settings.clockPattern.ifBlank { Prefs.DEF_CLOCK_PATTERN },
+            settings.clockWeekdayFormat,
+            "",
+        ).substringBefore('\n').ifBlank { "19:41:05" }
+    } else {
+        StatusState.sClockBarText.ifEmpty { StatusState.sClockText }.ifEmpty { "19:41:05" }
+    }
     val colors = if (onDark) settings.clockDigitColorsOnDark else settings.clockDigitColorsOnLight
     val selectedColor = colors.getOrElse(selected) { 0 }
     val defaultInk = if (onDark) Color.White else Color.Black

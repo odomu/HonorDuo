@@ -187,12 +187,51 @@ internal fun geometrySliders(): List<SliderSpec> {
         SliderSpec(
             group = GeometryGroup.Text,
             part = IconZones.Part.CLOCK,
+            min = Prefs.MIN_CLOCK_AUX_SIZE,
+            max = Prefs.MAX_CLOCK_AUX_SIZE,
+            read = { it.clockDateSize },
+            write = { r, v -> r.setClockDateSize(v) },
+            titleRes = { R.string.clock_date_size_title },
+            summaryRes = { R.string.clock_aux_size_summary },
+            enabled = { true },
+            suffix = "%",
+        ),
+        SliderSpec(
+            group = GeometryGroup.Text,
+            part = IconZones.Part.CLOCK,
+            min = Prefs.MIN_CLOCK_AUX_SIZE,
+            max = Prefs.MAX_CLOCK_AUX_SIZE,
+            read = { it.clockWeekdaySize },
+            write = { r, v -> r.setClockWeekdaySize(v) },
+            titleRes = { R.string.clock_weekday_size_title },
+            summaryRes = { R.string.clock_aux_size_summary },
+            enabled = { true },
+            suffix = "%",
+        ),
+        SliderSpec(
+            group = GeometryGroup.Text,
+            part = IconZones.Part.CLOCK,
+            min = Prefs.MIN_CLOCK_AUX_SIZE,
+            max = Prefs.MAX_CLOCK_AUX_SIZE,
+            read = { it.clockWeatherSize },
+            write = { r, v -> r.setClockWeatherSize(v) },
+            titleRes = { R.string.clock_weather_size_title },
+            summaryRes = { R.string.clock_aux_size_summary },
+            enabled = { true },
+            suffix = "%",
+        ),
+        SliderSpec(
+            group = GeometryGroup.Text,
+            part = IconZones.Part.CLOCK,
             min = Prefs.MIN_CLOCK_OFFSET,
             max = Prefs.MAX_CLOCK_OFFSET,
             read = { it.clockTopOffsetX },
             write = { r, v -> r.setClockTopOffsetX(v) },
             titleRes = { R.string.clock_top_offset_x_title },
-            summaryRes = { R.string.clock_top_offset_x_summary },
+            summaryRes = { a ->
+                if (a.clockPatternDraws) R.string.clock_top_offset_x_summary_pattern
+                else R.string.clock_top_offset_x_summary
+            },
             enabled = { true },
             suffix = "dp",
         ),
@@ -204,7 +243,10 @@ internal fun geometrySliders(): List<SliderSpec> {
             read = { it.clockBottomOffsetX },
             write = { r, v -> r.setClockBottomOffsetX(v) },
             titleRes = { R.string.clock_bottom_offset_x_title },
-            summaryRes = { R.string.clock_bottom_offset_x_summary },
+            summaryRes = { a ->
+                if (a.clockPatternDraws) R.string.clock_bottom_offset_x_summary_pattern
+                else R.string.clock_bottom_offset_x_summary
+            },
             enabled = { true },
             suffix = "dp",
         ),
@@ -216,10 +258,15 @@ internal fun geometrySliders(): List<SliderSpec> {
             read = { it.clockRowGap },
             write = { r, v -> r.setClockRowGap(v) },
             titleRes = { R.string.clock_row_gap_title },
-            summaryRes = { R.string.clock_row_gap_summary },
+            summaryRes = { a ->
+                if (a.clockPatternDraws) R.string.clock_row_gap_summary_pattern
+                else R.string.clock_row_gap_summary
+            },
             enabled = { true },
             suffix = "dp",
         ),
+        // The pattern writes its own spaces around `L`, so a gap between the date and
+        // the lunar field is not a thing this layout has; the row would move nothing.
         SliderSpec(
             group = GeometryGroup.Text,
             part = IconZones.Part.CLOCK,
@@ -229,7 +276,7 @@ internal fun geometrySliders(): List<SliderSpec> {
             write = { r, v -> r.setClockLunarGap(v) },
             titleRes = { R.string.clock_lunar_gap_title },
             summaryRes = { R.string.clock_lunar_gap_summary },
-            enabled = { it.clockLunar },
+            enabled = { it.clockLunar && !it.clockPatternDraws },
             suffix = "dp",
         ),
         SliderSpec(

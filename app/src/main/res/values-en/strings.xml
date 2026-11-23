@@ -252,8 +252,8 @@
     <string name="value_weight_title">Number weight</string>
     <string name="value_weight_summary">The default is 600 and the slider covers 100–900.</string>
 
-    <string name="clock_size_title">Overall clock size</string>
-    <string name="clock_size_summary">The default is 36 and the slider covers 16–44.</string>
+    <string name="clock_size_title">Clock time size</string>
+    <string name="clock_size_summary">Size of the time (first line); date, weekday and weather sizes are set below. Default 36, range 16–44.</string>
 
     <string name="clock_seconds_title">Show seconds</string>
     <string name="clock_seconds_summary">Append seconds to the time; the clock then refreshes every second.</string>
@@ -264,6 +264,14 @@
     <string name="clock_date_format_slash_ymd">Year/Month/Day</string>
     <string name="clock_date_format_zh_md">Chinese M/D</string>
     <string name="clock_date_format_zh_ymd">Chinese Y/M/D</string>
+    <string name="clock_date_format_custom">Custom (in format)</string>
+
+    <string name="clock_pattern_title">Custom time format</string>
+    <string name="clock_pattern_summary">Write the clock with yyyy, MM, dd, HH, mm, ss, E, L and W; E follows the weekday format, EE/EEE/EEEE pin it, W follows the weather style, a line break starts a second line, and other text prints as typed. Switches and format stay in sync.</string>
+    <string name="clock_pattern_text_title">Format</string>
+    <string name="clock_pattern_dialog_preview">Preview</string>
+    <string name="clock_pattern_dialog_hint">yyyy/MM/dd · HH:mm · ss · E · L · W; line break = second line</string>
+    <string name="clock_pattern_dialog_confirm">OK</string>
 
     <string name="clock_lunar_title">Show lunar calendar</string>
     <string name="clock_lunar_summary">Show lunar calendar in split two-row style.</string>
@@ -271,9 +279,11 @@
     <string name="clock_weekday_title">Show weekday</string>
     <string name="clock_weekday_summary">Shares the date\'s line; alone it shows the weekday only.</string>
     <string name="clock_weekday_format_title">Weekday format</string>
+    <string name="clock_weekday_format_summary">A single E follows this row; EE/EEE/EEEE in the format pin the wording.</string>
     <string name="clock_weekday_format_zh_short">Chinese short (周xx)</string>
     <string name="clock_weekday_format_zh_full">Chinese full (星期xx)</string>
     <string name="clock_weekday_format_en_short">English short (e.g. Thu)</string>
+    <string name="clock_weekday_format_en_full">English full (e.g. Thursday)</string>
 
     <string name="clock_weather_title">Show weather</string>
     <string name="clock_weather_summary">Show real-time weather and temperature in status bar clock.</string>
@@ -314,9 +324,16 @@
     <string name="clock_lunar_gap_summary">Spacing between date and lunar calendar.</string>
     <string name="clock_row_gap_title">Row spacing</string>
     <string name="clock_row_gap_summary">Vertical spacing between top row and bottom row.</string>
+    <string name="clock_top_offset_x_summary_pattern">Horizontal offset for the pattern\'s first line.</string>
+    <string name="clock_bottom_offset_x_summary_pattern">Horizontal offset for the pattern\'s later lines.</string>
+    <string name="clock_row_gap_summary_pattern">Vertical spacing between the pattern\'s first line and the lines below it.</string>
 
-    <string name="clock_weight_title">Overall clock weight</string>
-    <string name="clock_weight_summary">The default is 600 and the slider covers 100–900.</string>
+    <string name="clock_weight_title">Whole clock weight</string>
+    <string name="clock_weight_summary">Weight applied to the time and all ancillary text. Default 600, range 100–900.</string>
+    <string name="clock_date_size_title">Date size</string>
+    <string name="clock_weekday_size_title">Weekday size</string>
+    <string name="clock_weather_size_title">Weather size</string>
+    <string name="clock_aux_size_summary">Date, weekday and weather size as a share of the clock time size; used by both the built-in rows and the custom format, default matching the built-in ratio.</string>
 
     <string name="color_clock_weekday_title">Weekday color</string>
     <string name="color_clock_date_title">Date color</string>

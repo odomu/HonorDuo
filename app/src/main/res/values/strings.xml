@@ -293,8 +293,8 @@
     <string name="value_weight_title">数字字重</string>
     <string name="value_weight_summary">默认 600，可调 100–900。</string>
 
-    <string name="clock_size_title">整体字号</string>
-    <string name="clock_size_summary">默认 36，可调 16–44。</string>
+    <string name="clock_size_title">时钟主字号</string>
+    <string name="clock_size_summary">时间（首行）的字号；日期、星期、天气字号在下方设置。默认 36，范围 16–44。</string>
 
     <string name="clock_seconds_title">显示秒</string>
     <string name="clock_seconds_summary">在时间后追加秒数；开启后按时钟每秒刷新。</string>
@@ -305,16 +305,25 @@
     <string name="clock_date_format_slash_ymd">年/月/日</string>
     <string name="clock_date_format_zh_md">月日</string>
     <string name="clock_date_format_zh_ymd">年月日</string>
+    <string name="clock_date_format_custom">自定义（见格式串）</string>
 
+    <string name="clock_pattern_title">自定义时间格式</string>
+    <string name="clock_pattern_summary">用 yyyy、MM、dd、HH、mm、ss、E、L、W 写整块时钟；E 跟随星期格式，EE/EEE/EEEE 固定星期写法，W 跟随天气风格，换行即第二行，其他字符原样显示。开关与格式双向同步。</string>
+    <string name="clock_pattern_text_title">格式</string>
+    <string name="clock_pattern_dialog_preview">预览</string>
+    <string name="clock_pattern_dialog_hint">yyyy/MM/dd · HH:mm · ss · E · L · W；换行即第二行</string>
+    <string name="clock_pattern_dialog_confirm">确定</string>
     <string name="clock_lunar_title">显示农历</string>
     <string name="clock_lunar_summary">在双行分列中显示农历日期。</string>
 
     <string name="clock_weekday_title">显示星期</string>
     <string name="clock_weekday_summary">与日期同一行；只开这一项时单独显示星期。</string>
     <string name="clock_weekday_format_title">星期格式</string>
+    <string name="clock_weekday_format_summary">单 E 跟随此项；格式串里的 EE/EEE/EEEE 会固定写法。</string>
     <string name="clock_weekday_format_zh_short">中文简写（周xx）</string>
     <string name="clock_weekday_format_zh_full">中文全写（星期xx）</string>
     <string name="clock_weekday_format_en_short">英文简写（如 Thu）</string>
+    <string name="clock_weekday_format_en_full">英文全写（如 Thursday）</string>
 
     <string name="clock_weather_title">显示天气</string>
     <string name="clock_weather_summary">在状态栏时钟显示实时天气与气温。</string>
@@ -347,8 +356,12 @@
     <string name="clock_layout_style_title">行显示顺序</string>
     <string name="clock_layout_style_classic">时间在上</string>
     <string name="clock_layout_style_balanced">日期在上</string>
-    <string name="clock_weight_title">整体字重</string>
-    <string name="clock_weight_summary">默认 600，可调 100–900。</string>
+    <string name="clock_weight_title">整钟字重</string>
+    <string name="clock_weight_summary">作用于时间与全部附属文字的字重。默认 600，范围 100–900。</string>
+    <string name="clock_date_size_title">日期字号</string>
+    <string name="clock_weekday_size_title">星期字号</string>
+    <string name="clock_weather_size_title">天气字号</string>
+    <string name="clock_aux_size_summary">日期、星期、天气的字号，占时钟主字号的比例；固定开关和自定义格式同时使用，默认与内置比例一致。</string>
 
 
     <string name="clock_top_offset_x_title">上层偏移</string>
@@ -359,6 +372,9 @@
     <string name="clock_lunar_gap_summary">调整日期与农历之间的间距。</string>
     <string name="clock_row_gap_title">上下间距</string>
     <string name="clock_row_gap_summary">调整时间与日期之间的垂直间距。</string>
+    <string name="clock_top_offset_x_summary_pattern">调整自定义格式第一行的水平位置。</string>
+    <string name="clock_bottom_offset_x_summary_pattern">调整自定义格式后续行的水平位置。</string>
+    <string name="clock_row_gap_summary_pattern">调整自定义格式第一行与后续行之间的垂直间距。</string>
     <string name="color_clock_weekday_title">星期颜色</string>
     <string name="color_clock_date_title">日期颜色</string>
     <string name="color_clock_lunar_title">农历颜色</string>

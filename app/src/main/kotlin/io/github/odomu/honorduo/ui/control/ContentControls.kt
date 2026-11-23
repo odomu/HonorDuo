@@ -14,6 +14,7 @@ package io.github.odomu.honorduo.ui.control
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.odomu.honorduo.R
+import io.github.odomu.honorduo.model.ClockPattern
 import io.github.odomu.honorduo.model.ModuleSettings
 import io.github.odomu.honorduo.model.Prefs
 import io.github.odomu.honorduo.model.StatusAppearance
@@ -25,6 +26,7 @@ import io.github.odomu.honorduo.ui.manager.SettingsStore
 import io.github.odomu.honorduo.ui.render.IconZones
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
@@ -170,6 +172,16 @@ internal enum class ContentControl(val owner: SettingsPart) {
     HideStatusClock(SettingsPart.Clock),
     ClockLunar(SettingsPart.Clock),
     ClockSeconds(SettingsPart.Clock),
+    /**
+     * The clock's own format string.
+     *
+     * A switch of its own rather than a fifth date format: the pattern writes the
+     * whole line, and the date, weekday, lunar and weather switches become token
+     * views onto that string while it is on.
+     */
+    ClockPattern(SettingsPart.Clock),
+    /** The pattern itself; drawn only while the switch above is on. */
+    ClockPatternText(SettingsPart.Clock),
     ClockDate(SettingsPart.Clock),
     ClockDateFormat(SettingsPart.Clock),
     ClockWeekday(SettingsPart.Clock),
@@ -229,12 +241,36 @@ internal fun contentControlsFor(part: SettingsPart): List<ContentControl> =
             (it == ContentControl.Enabled || it == ContentControl.MergeIcons || it == ContentControl.Style || it == ContentControl.AntiBurnIn || it == ContentControl.EffectiveScope))
     }
 
+/**
+ * The gate every row that builds the bar clock's own line answers to.
+ *
+ * With the clock placed inside the glyph the bar carries no line of the module's own,
+ * so those rows have nothing to configure.
+ */
+private fun clockLineDependencies(a: StatusAppearance): List<Pair<Boolean, Int>> =
+    listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock)
+
+/**
+ * What a content switch shows, which is not always what is stored for it.
+ *
+ * Under a pattern the string is the source of truth and each switch is a view onto one
+ * of its tokens: a switch reading the stored boolean would show "date on" for a line
+ * that has no date in it, or the other way round after the string was edited. Off the
+ * pattern the stored value is the whole answer.
+ */
+private fun clockSwitch(
+    settings: ModuleSettings,
+    piece: ClockPattern.Piece,
+    stored: Boolean,
+): Boolean = if (settings.clockPatternOn) ClockPattern.has(settings.clockPattern, piece) else stored
+
 @Composable
 internal fun ContentControlRow(
     control: ContentControl,
     settings: ModuleSettings,
     update: ((SettingsStore) -> Unit) -> Unit,
     ringSettings: ModuleSettings = settings,
+    onOpenPatternDialog: () -> Unit = {},
 ) {
     val a = StatusAppearance.of(settings)
     val master = listOf(a.glyph to R.string.master_title)
@@ -412,26 +448,32 @@ internal fun ContentControlRow(
             }
         } else Unit
         ContentControl.ClockWeather -> ContentToggle(
-            checked = settings.clockWeather,
+            checked = clockSwitch(settings, ClockPattern.Piece.WEATHER, settings.clockWeather),
             title = R.string.clock_weather_title,
             summaryRes = R.string.clock_weather_summary,
             dependencies = emptyList(),
         ) { value -> update { it.setClockWeather(value) } }
-        ContentControl.ClockWeatherStyle -> if (settings.clockWeather) {
-            ContentChoice(
-                selected = settings.clockWeatherStyle.coerceIn(0, Prefs.WEATHER_STYLE_COUNT - 1),
-                title = R.string.weather_style_title,
-                summaryRes = null,
-                options = WEATHER_STYLE_OPTIONS,
-                dependencies = listOf(settings.clockWeather to R.string.clock_weather_title),
-            ) { value -> update { it.setClockWeatherStyle(value) } }
-        } else Unit
+        // `W` carries the whole reading, so every style is offered: the vector styles
+        // draw their icon inside the pattern line, the symbol styles their glyph, and
+        // the text styles plain text.
+        ContentControl.ClockWeatherStyle ->
+            if (clockSwitch(settings, ClockPattern.Piece.WEATHER, settings.clockWeather)) {
+                ContentChoice(
+                    selected = settings.clockWeatherStyle.coerceIn(0, Prefs.WEATHER_STYLE_COUNT - 1),
+                    title = R.string.weather_style_title,
+                    summaryRes = null,
+                    options = WEATHER_STYLE_OPTIONS,
+                    dependencies = clockLineDependencies(a),
+                ) { value -> update { it.setClockWeatherStyle(value) } }
+            } else Unit
+        // Which row is the big one is the pattern's business: its first line is drawn at
+        // the clock's size, so the choice has nothing left to decide.
         ContentControl.ClockStyle -> ContentChoice(
             selected = settings.clockStyle.coerceIn(0, 1),
             title = R.string.clock_layout_style_title,
             summaryRes = null,
             options = listOf(R.string.clock_layout_style_classic, R.string.clock_layout_style_balanced),
-            dependencies = emptyList(),
+            dependencies = listOf(!a.clockPatternDraws to R.string.clock_pattern_title),
         ) { value -> update { it.setClockStyle(value) } }
         ContentControl.HideAlarmIcon -> ContentToggle(
             checked = settings.hideAlarmIcon,
@@ -630,58 +672,122 @@ internal fun ContentControlRow(
             dependencies = listOf(settings.enabled to R.string.master_module_title),
         ) { value -> update { it.setHideStatusClock(value) } }
         ContentControl.ClockLunar -> ContentToggle(
-            checked = settings.clockLunar,
+            checked = clockSwitch(settings, ClockPattern.Piece.LUNAR, settings.clockLunar),
             title = R.string.clock_lunar_title,
             summaryRes = R.string.clock_lunar_summary,
-            dependencies = listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock),
+            dependencies = clockLineDependencies(a),
         ) { value -> update { it.setClockLunar(value) } }
         ContentControl.ClockSeconds -> ContentToggle(
-            checked = settings.clockSeconds,
+            checked = clockSwitch(settings, ClockPattern.Piece.SECONDS, settings.clockSeconds),
             title = R.string.clock_seconds_title,
             summaryRes = R.string.clock_seconds_summary,
-            dependencies = listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock),
+            dependencies = clockLineDependencies(a),
         ) { value -> update { it.setClockSeconds(value) } }
+        ContentControl.ClockPattern -> ContentToggle(
+            checked = settings.clockPatternOn,
+            title = R.string.clock_pattern_title,
+            summaryRes = R.string.clock_pattern_summary,
+            dependencies = clockLineDependencies(a),
+        ) { value -> update { it.setClockPatternOn(value) } }
+        ContentControl.ClockPatternText -> if (settings.clockPatternOn) {
+            ClockPatternRow(
+                value = settings.clockPattern,
+                dependencies = clockLineDependencies(a),
+                onClick = onOpenPatternDialog,
+            )
+        } else Unit
         ContentControl.ClockDate -> ContentToggle(
-            checked = settings.clockDate,
+            checked = clockSwitch(settings, ClockPattern.Piece.DATE, settings.clockDate),
             title = R.string.clock_date_title,
             summaryRes = R.string.clock_date_summary,
-            dependencies = listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock),
+            dependencies = clockLineDependencies(a),
         ) { value -> update { it.setClockDate(value) } }
-        ContentControl.ClockDateFormat -> if (settings.clockDate) {
-            ContentChoice(
-                selected = settings.clockDateFormat,
-                title = R.string.clock_date_format_title,
-                summaryRes = null,
-                options = listOf(
-                    R.string.clock_date_format_slash_md,
-                    R.string.clock_date_format_slash_ymd,
-                    R.string.clock_date_format_zh_md,
-                    R.string.clock_date_format_zh_ymd,
-                ),
-                dependencies = listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock),
-                onChange = { value -> update { it.setClockDateFormat(value) } },
-            )
-        } else Unit
+        // The date's own shape stays a quick setting under a pattern: choosing one
+        // rewrites the pattern's date expression, so the row and the string cannot
+        // disagree. A spelling no preset owns shows as "custom" rather than as a
+        // preset the clock is not actually using.
+        ContentControl.ClockDateFormat ->
+            if (clockSwitch(settings, ClockPattern.Piece.DATE, settings.clockDate)) {
+                val datePresets = listOf(
+                    Prefs.CLOCK_DATE_SLASH_MD,
+                    Prefs.CLOCK_DATE_SLASH_YMD,
+                    Prefs.CLOCK_DATE_ZH_MD,
+                    Prefs.CLOCK_DATE_ZH_YMD,
+                )
+                val patternDate = if (settings.clockPatternOn) {
+                    ClockPattern.dateFormatOf(settings.clockPattern)
+                } else {
+                    null
+                }
+                val custom = settings.clockPatternOn && patternDate == null
+                val selected = when {
+                    !settings.clockPatternOn ->
+                        settings.clockDateFormat.coerceIn(0, datePresets.lastIndex)
+                    custom -> 0
+                    else -> datePresets.indexOf(
+                        patternDate ?: Prefs.CLOCK_DATE_SLASH_MD,
+                    ).coerceAtLeast(0) + 1
+                }
+                ContentChoice(
+                    selected = selected,
+                    title = R.string.clock_date_format_title,
+                    summaryRes = null,
+                    options = if (settings.clockPatternOn) {
+                        listOf(
+                            R.string.clock_date_format_custom,
+                            R.string.clock_date_format_slash_md,
+                            R.string.clock_date_format_slash_ymd,
+                            R.string.clock_date_format_zh_md,
+                            R.string.clock_date_format_zh_ymd,
+                        )
+                    } else {
+                        listOf(
+                            R.string.clock_date_format_slash_md,
+                            R.string.clock_date_format_slash_ymd,
+                            R.string.clock_date_format_zh_md,
+                            R.string.clock_date_format_zh_ymd,
+                        )
+                    },
+                    dependencies = clockLineDependencies(a),
+                ) { index ->
+                    if (!settings.clockPatternOn) {
+                        update { it.setClockDateFormat(index) }
+                    } else if (index > 0) {
+                        update { it.setClockDateFormat(datePresets[index - 1]) }
+                    }
+                }
+            } else Unit
         ContentControl.ClockWeekday -> ContentToggle(
-            checked = settings.clockWeekday,
+            checked = clockSwitch(settings, ClockPattern.Piece.WEEKDAY, settings.clockWeekday),
             title = R.string.clock_weekday_title,
             summaryRes = R.string.clock_weekday_summary,
-            dependencies = listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock),
+            dependencies = clockLineDependencies(a),
         ) { value -> update { it.setClockWeekday(value) } }
-        ContentControl.ClockWeekdayFormat -> if (settings.clockWeekday) {
-            ContentChoice(
-                selected = settings.clockWeekdayFormat,
-                title = R.string.clock_weekday_format_title,
-                summaryRes = null,
-                options = listOf(
-                    R.string.clock_weekday_format_zh_short,
-                    R.string.clock_weekday_format_zh_full,
-                    R.string.clock_weekday_format_en_short,
-                ),
-                dependencies = listOf(!a.hasRingPart(Prefs.PART_CLOCK) to R.string.ring_position_clock),
-                onChange = { value -> update { it.setClockWeekdayFormat(value) } },
-            )
-        } else Unit
+        // The weekday's wording is the `E` run's length (`E` 周x, `EE` 星期x, `EEE` Thu,
+        // `EEEE` Thursday), so under a pattern the row reads the string back and writes
+        // it again on change. Outside a pattern the stored setting is the whole answer.
+        ContentControl.ClockWeekdayFormat ->
+            if (clockSwitch(settings, ClockPattern.Piece.WEEKDAY, settings.clockWeekday)) {
+                val selected = if (settings.clockPatternOn) {
+                    ClockPattern.weekdayFormatOf(settings.clockPattern)
+                        ?: settings.clockWeekdayFormat
+                } else {
+                    settings.clockWeekdayFormat
+                }
+                ContentChoice(
+                    selected = selected.coerceIn(0, 3),
+                    title = R.string.clock_weekday_format_title,
+                    summaryRes = R.string.clock_weekday_format_summary,
+                    options = listOf(
+                        R.string.clock_weekday_format_zh_short,
+                        R.string.clock_weekday_format_zh_full,
+                        R.string.clock_weekday_format_en_short,
+                        R.string.clock_weekday_format_en_full,
+                    ),
+                    dependencies = clockLineDependencies(a),
+                    onChange = { value -> update { it.setClockWeekdayFormat(value) } },
+                )
+            } else Unit
         ContentControl.PerfSignal -> ContentToggle(
             checked = settings.perfSignal,
             title = R.string.perf_signal_title,
@@ -1082,6 +1188,34 @@ private fun ContentToggle(
         )
     }
 }
+
+/**
+ * The format string's row: a summary of what the clock prints.
+ *
+ * The dialog itself is hosted by the sheet, outside its scrolling column, so opening
+ * the keyboard cannot drag it around with the content.
+ */
+@Composable
+private fun ClockPatternRow(
+    value: String,
+    dependencies: List<Pair<Boolean, Int>>,
+    onClick: () -> Unit,
+) {
+    ContentGate(dependencies) {
+        ArrowPreference(
+            title = stringResource(R.string.clock_pattern_text_title),
+            summary = patternSummary(value),
+            insideMargin = SettingsItemMargin,
+            onClick = onClick,
+        )
+    }
+}
+
+/** A one-line rendering of a multi-line pattern for the row's summary. */
+private fun patternSummary(pattern: String): String =
+    pattern.replace("\n", " ↵ ").trim().ifEmpty {
+        Prefs.DEF_CLOCK_PATTERN.replace("\n", " ↵ ")
+    }
 
 /**
  * A dropdown row, optionally with a description and with individual options disabled.
