@@ -116,8 +116,6 @@ internal object NativeSignalTweakHook {
         return if (kept.size == orig.size) null else kept
     }
 
-    // ---- Hide network type ----
-
     /**
      * `SignalIconBinder.bind`'s second argument is the per-card view; the label is set
      * GONE there before the host hands it to its coroutine bindings.

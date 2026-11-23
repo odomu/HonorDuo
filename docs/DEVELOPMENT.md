@@ -63,6 +63,7 @@ app/src/main/kotlin/io/github/odomu/honorduo/
 │       └── ScreenStateTracker.kt  屏幕亮灭监听
 ├── model/                    数据与设置快照模型
 │   ├── Prefs.kt              键名、默认值、取值范围、ring_layout 编解码
+│   ├── ClockPattern.kt       时钟格式串：token 翻译，以及开关对格式串的增删
 │   ├── ModuleSettings.kt     不可变设置快照；从 prefs / Bundle 读取，序列化回 Bundle
 │   ├── StatusAppearance.kt   纯逻辑渲染快照，裁决「这一帧画什么、谁该被藏」
 │   ├── ModuleConfig.kt       钩子侧设置快照；remote preferences 监听与重载广播
