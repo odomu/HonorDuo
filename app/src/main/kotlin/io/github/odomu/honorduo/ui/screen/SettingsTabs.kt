@@ -834,7 +834,7 @@ fun hookCount(settings: ModuleSettings): Int {
     return 1 + listOf( // the bar and row hooks every enabled module installs
         a.mobile,
         a.replaceStatusIcon || a.hideAlarmIcon || a.hideBluetoothIcon || a.hidePrivacyChip,
-        a.shadeHidePower || a.shadeHideBell || a.shadeLunar || a.shadeWeather || a.shadeHideChargeNotif || a.shadeHideHotspotNotif || a.shadeHideAdbNotif,
+        a.shadeHidePower || a.shadeHideBell || a.shadeLunar || a.shadeWeather || a.shadeHideChargeNotif || a.shadeHideHotspotNotif || a.shadeHideAdbNotif || a.shadeHideOverlayNotif,
         a.btBatteryMode != 0,
         a.capsuleNoScale,
         a.hideSim2 || a.hideNetType,

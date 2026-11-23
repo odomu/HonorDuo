@@ -473,6 +473,8 @@ class SettingsStore(val context: Context) {
     fun setShadeHideChargeNotif(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_HIDE_CHARGE_NOTIF, value)
     fun setShadeHideHotspotNotif(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_HIDE_HOTSPOT_NOTIF, value)
     fun setShadeHideAdbNotif(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_HIDE_ADB_NOTIF, value)
+    fun setShadeHideOverlayNotif(value: Boolean) =
+        writeBoolean(Prefs.KEY_SHADE_HIDE_OVERLAY_NOTIF, value)
     fun setBtBatteryMode(value: Int) = writeInt(Prefs.KEY_BT_BATTERY_MODE, value)
     fun setShadeWeatherPosition(value: Int) = writeInt(Prefs.KEY_SHADE_WEATHER_POSITION, value)
     fun setShadeWeatherClick(value: Int) = writeInt(Prefs.KEY_SHADE_WEATHER_CLICK, value)
@@ -855,6 +857,7 @@ class SettingsStore(val context: Context) {
             prefs.putBoolean(Prefs.KEY_SHADE_HIDE_CHARGE_NOTIF, snapshot.shadeHideChargeNotif)
             prefs.putBoolean(Prefs.KEY_SHADE_HIDE_HOTSPOT_NOTIF, snapshot.shadeHideHotspotNotif)
             prefs.putBoolean(Prefs.KEY_SHADE_HIDE_ADB_NOTIF, snapshot.shadeHideAdbNotif)
+            prefs.putBoolean(Prefs.KEY_SHADE_HIDE_OVERLAY_NOTIF, snapshot.shadeHideOverlayNotif)
             prefs.putInt(Prefs.KEY_BT_BATTERY_MODE, snapshot.btBatteryMode)
             prefs.putBoolean(Prefs.KEY_PERF_SIGNAL, snapshot.perfSignal)
             prefs.putInt(Prefs.KEY_COLOR_CLOCK_WEATHER_ON_DARK, snapshot.clockWeatherColorOnDark)

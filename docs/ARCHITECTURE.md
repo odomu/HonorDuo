@@ -395,7 +395,7 @@ Binder 就能把一个设置项变成耗电项。
 | --- | --- | --- |
 | `IconRenderer.drawInto` | 每帧（闪电动画开时 60fps） | 不新建 `List`/数组/`String`。环形分段用 `SEGMENTS` 复用缓冲，弧圆心用 `ARC`，蓝牙数字文本按等级缓存（`btLevelText`）；左右 Wi-Fi 弧只用标量局部变量。 |
 | `View.setFlags` 钩子（`enforceSuppression`） | SystemUI 全进程的每次可见性/标志写入 | 先用整数 id 与类名判断，只有确实开启了槽位开关、且类名像 `StatusBarIconView` / `HwOperatorIconParentView` 时才做反射读 `mSlot`。 |
-| 通知过滤钩子（`matchesHiddenNotif`） | 每个通知每轮排序 | 三个隐藏开关全关时直接返回；`getChannelId` 只对 `com.android.settings`（充电/USB）与 `android`（USB 调试）读，`getGroup` 只对 `android` 读。 |
+| 通知过滤钩子（`matchesHiddenNotif`） | 每个通知每轮排序 | 四个隐藏开关全关时直接返回；`getChannelId` 只对 `com.android.settings`（充电/USB）与 `android`（USB 调试/上层显示）读，`getGroup` 只对 `android` 读。 |
 | `ACTION_BATTERY_CHANGED` / 天气观察者 | 秒级到分钟级的事件 | 必须同时满足「屏幕亮」「状态栏可见」「功能真的在用」才读。电池读数是 Binder + `BatteryManager`；天气查询是 provider 往返 + JSON 解析。天气的缓存时间戳在失败时也会前进，否则数据为空会让每次重试都打到 provider。 |
 | `LogManager.log` | 每条日志 | 只有调试开关打开或 W/E 才落盘；一次突发合成一次跨进程写入。`AppLogProvider` 的保留清理每小时一次、当日文件名按日缓存，不再逐行扫目录。 |
 | `LogViewerPage` 跟随 | 1 Hz | 只读新增字节（`LogManager.readTail`），上限 1MB；不再重读三天全量，也不会把整段尾部当增量重复追加。 |

@@ -1045,6 +1045,9 @@ object Prefs {
     /** Hides the USB debugging connected notification. */
     const val KEY_SHADE_HIDE_ADB_NOTIF = "shade_hide_adb_notif"
 
+    /** Hides the system notification shown while an app draws over other apps. */
+    const val KEY_SHADE_HIDE_OVERLAY_NOTIF = "shade_hide_overlay_notif"
+
     /** Appends the lunar date to the shade's date line. */
     const val KEY_SHADE_LUNAR = "shade_lunar"
 
@@ -1487,6 +1490,7 @@ object Prefs {
     const val DEF_SHADE_HIDE_CHARGE_NOTIF = false
     const val DEF_SHADE_HIDE_HOTSPOT_NOTIF = false
     const val DEF_SHADE_HIDE_ADB_NOTIF = false
+    const val DEF_SHADE_HIDE_OVERLAY_NOTIF = false
     const val DEF_SHADE_LUNAR = false
     const val DEF_SHADE_WEATHER = false
     const val DEF_SHADE_WEATHER_STYLE = WEATHER_STYLE_TEXT

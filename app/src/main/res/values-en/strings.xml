@@ -545,6 +545,8 @@
     <string name="shade_hide_hotspot_notif_summary">Hide tethering hotspot active system notification</string>
     <string name="shade_hide_adb_notif_title">Hide USB debugging notification</string>
     <string name="shade_hide_adb_notif_summary">Hide USB debugging connected system notification</string>
+    <string name="shade_hide_overlay_notif_title">Hide overlay notification</string>
+    <string name="shade_hide_overlay_notif_summary">Hide the system notification shown while an app draws over other apps</string>
     <string name="bt_battery_title">Trio Bluetooth battery</string>
     <string name="bt_battery_summary">Shows the connected headset\'s battery; inside the ring or capsule it follows the style below, outside it is always a digit.</string>
     <string name="bt_battery_style_title">Style</string>

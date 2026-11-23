@@ -322,6 +322,7 @@ class StatusAppearance(c: ModuleSettings) {
     @JvmField val shadeHideChargeNotif: Boolean = enabled && c.shadeHideChargeNotif
     @JvmField val shadeHideHotspotNotif: Boolean = enabled && c.shadeHideHotspotNotif
     @JvmField val shadeHideAdbNotif: Boolean = enabled && c.shadeHideAdbNotif
+    @JvmField val shadeHideOverlayNotif: Boolean = enabled && c.shadeHideOverlayNotif
 
     /** Trio Bluetooth headset battery indicator mode: 0=off, 1=arc, 2=digit. */
     @JvmField val btBatteryMode: Int = if (enabled) c.btBatteryMode else Prefs.BT_BATTERY_OFF

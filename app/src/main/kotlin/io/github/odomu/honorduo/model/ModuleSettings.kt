@@ -418,6 +418,7 @@ class ModuleSettings {
     @JvmField var shadeHideChargeNotif = Prefs.DEF_SHADE_HIDE_CHARGE_NOTIF
     @JvmField var shadeHideHotspotNotif = Prefs.DEF_SHADE_HIDE_HOTSPOT_NOTIF
     @JvmField var shadeHideAdbNotif = Prefs.DEF_SHADE_HIDE_ADB_NOTIF
+    @JvmField var shadeHideOverlayNotif = Prefs.DEF_SHADE_HIDE_OVERLAY_NOTIF
 
 
     /** Click action on notification shade traffic weather: 0=disabled, 1=open weather app, 2=native traffic stats. */
@@ -567,6 +568,7 @@ class ModuleSettings {
             shadeHideChargeNotif = Prefs.DEF_SHADE_HIDE_CHARGE_NOTIF
             shadeHideHotspotNotif = Prefs.DEF_SHADE_HIDE_HOTSPOT_NOTIF
             shadeHideAdbNotif = Prefs.DEF_SHADE_HIDE_ADB_NOTIF
+            shadeHideOverlayNotif = Prefs.DEF_SHADE_HIDE_OVERLAY_NOTIF
             shadeWeatherClick = Prefs.DEF_SHADE_WEATHER_CLICK
             perfTemp = Prefs.DEF_PERF_TEMP
             perfFps = Prefs.DEF_PERF_FPS
@@ -810,6 +812,7 @@ class ModuleSettings {
             s.shadeHideChargeNotif = p.getBoolean(Prefs.KEY_SHADE_HIDE_CHARGE_NOTIF, Prefs.DEF_SHADE_HIDE_CHARGE_NOTIF)
             s.shadeHideHotspotNotif = p.getBoolean(Prefs.KEY_SHADE_HIDE_HOTSPOT_NOTIF, Prefs.DEF_SHADE_HIDE_HOTSPOT_NOTIF)
             s.shadeHideAdbNotif = p.getBoolean(Prefs.KEY_SHADE_HIDE_ADB_NOTIF, Prefs.DEF_SHADE_HIDE_ADB_NOTIF)
+            s.shadeHideOverlayNotif = p.getBoolean(Prefs.KEY_SHADE_HIDE_OVERLAY_NOTIF, Prefs.DEF_SHADE_HIDE_OVERLAY_NOTIF)
             s.shadeWeatherClick = p.getInt(Prefs.KEY_SHADE_WEATHER_CLICK, Prefs.DEF_SHADE_WEATHER_CLICK)
             s.perfTemp = p.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP)
             s.perfFps = p.getBoolean(Prefs.KEY_PERF_FPS, Prefs.DEF_PERF_FPS)
@@ -1169,6 +1172,7 @@ class ModuleSettings {
             s.shadeHideChargeNotif = bundle.getBoolean(Prefs.KEY_SHADE_HIDE_CHARGE_NOTIF, Prefs.DEF_SHADE_HIDE_CHARGE_NOTIF)
             s.shadeHideHotspotNotif = bundle.getBoolean(Prefs.KEY_SHADE_HIDE_HOTSPOT_NOTIF, Prefs.DEF_SHADE_HIDE_HOTSPOT_NOTIF)
             s.shadeHideAdbNotif = bundle.getBoolean(Prefs.KEY_SHADE_HIDE_ADB_NOTIF, Prefs.DEF_SHADE_HIDE_ADB_NOTIF)
+            s.shadeHideOverlayNotif = bundle.getBoolean(Prefs.KEY_SHADE_HIDE_OVERLAY_NOTIF, Prefs.DEF_SHADE_HIDE_OVERLAY_NOTIF)
             s.perfSignal = bundle.getBoolean(Prefs.KEY_PERF_SIGNAL, Prefs.DEF_PERF_SIGNAL)
             s.perfTemp = bundle.getBoolean(Prefs.KEY_PERF_TEMP, Prefs.DEF_PERF_TEMP)
             s.perfFps = bundle.getBoolean(Prefs.KEY_PERF_FPS, Prefs.DEF_PERF_FPS)
@@ -1647,6 +1651,7 @@ class ModuleSettings {
         s.shadeHideChargeNotif = shadeHideChargeNotif
         s.shadeHideHotspotNotif = shadeHideHotspotNotif
         s.shadeHideAdbNotif = shadeHideAdbNotif
+        s.shadeHideOverlayNotif = shadeHideOverlayNotif
         s.perfSignal = perfSignal
         s.perfTemp = perfTemp
         s.perfFps = perfFps
@@ -1840,6 +1845,7 @@ class ModuleSettings {
             Prefs.KEY_SHADE_HIDE_CHARGE_NOTIF -> shadeHideChargeNotif = src.shadeHideChargeNotif
             Prefs.KEY_SHADE_HIDE_HOTSPOT_NOTIF -> shadeHideHotspotNotif = src.shadeHideHotspotNotif
             Prefs.KEY_SHADE_HIDE_ADB_NOTIF -> shadeHideAdbNotif = src.shadeHideAdbNotif
+            Prefs.KEY_SHADE_HIDE_OVERLAY_NOTIF -> shadeHideOverlayNotif = src.shadeHideOverlayNotif
             Prefs.KEY_PERF_SIGNAL -> perfSignal = src.perfSignal
             Prefs.KEY_PERF_TEMP -> perfTemp = src.perfTemp
             Prefs.KEY_PERF_FPS -> perfFps = src.perfFps
@@ -2001,6 +2007,7 @@ class ModuleSettings {
         putBoolean(Prefs.KEY_SHADE_HIDE_CHARGE_NOTIF, shadeHideChargeNotif)
         putBoolean(Prefs.KEY_SHADE_HIDE_HOTSPOT_NOTIF, shadeHideHotspotNotif)
         putBoolean(Prefs.KEY_SHADE_HIDE_ADB_NOTIF, shadeHideAdbNotif)
+        putBoolean(Prefs.KEY_SHADE_HIDE_OVERLAY_NOTIF, shadeHideOverlayNotif)
         putBoolean(Prefs.KEY_PERF_SIGNAL, perfSignal)
         putBoolean(Prefs.KEY_PERF_TEMP, perfTemp)
         putBoolean(Prefs.KEY_PERF_FPS, perfFps)
@@ -2137,6 +2144,7 @@ class ModuleSettings {
             btBatteryMode == other.btBatteryMode &&
             shadeHideChargeNotif == other.shadeHideChargeNotif && shadeHideHotspotNotif == other.shadeHideHotspotNotif &&
             shadeHideAdbNotif == other.shadeHideAdbNotif &&
+            shadeHideOverlayNotif == other.shadeHideOverlayNotif &&
             replaceStatusIcon == other.replaceStatusIcon && hideAlarmIcon == other.hideAlarmIcon &&
             hideBluetoothIcon == other.hideBluetoothIcon &&
             hidePrivacyChip == other.hidePrivacyChip &&
@@ -2176,6 +2184,7 @@ class ModuleSettings {
         h = h * 31 + (if (shadeHideChargeNotif) 1 else 0)
         h = h * 31 + (if (shadeHideHotspotNotif) 1 else 0)
         h = h * 31 + (if (shadeHideAdbNotif) 1 else 0)
+        h = h * 31 + (if (shadeHideOverlayNotif) 1 else 0)
         h = h * 31 + ringZones.contentDeepHashCode()
         h = h * 31 + perfOrder.contentHashCode()
         return if (h != 0) h else 1

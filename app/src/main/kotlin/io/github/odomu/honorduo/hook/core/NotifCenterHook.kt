@@ -199,9 +199,9 @@ internal object NotifCenterHook {
     private fun matchesHiddenNotif(sbn: Any, a: StatusAppearance): Boolean {
         if (!a.enabled) return false
         // Every check below is a reflective invoke on the StatusBarNotification, and the
-        // host calls this once per notification per ranking pass. With all three switches
+        // host calls this once per notification per ranking pass. With all four switches
         // off (the shipped default) the answer is known before the first one.
-        if (!a.shadeHideChargeNotif && !a.shadeHideHotspotNotif && !a.shadeHideAdbNotif) return false
+        if (!a.shadeHideChargeNotif && !a.shadeHideHotspotNotif && !a.shadeHideAdbNotif && !a.shadeHideOverlayNotif) return false
         val pkg = Refl.methodNamed(sbn.javaClass, "getPackageName", 0)?.invoke(sbn) as? String ?: return false
         val notifId = (Refl.methodNamed(sbn.javaClass, "getId", 0)?.invoke(sbn) as? Number)?.toInt()
         // Only a package and a switch that can actually match are asked for the channel or
@@ -209,7 +209,8 @@ internal object NotifCenterHook {
         // object. The channel is needed by two different rules on two different packages,
         // so the package each rule names has to be part of the condition.
         val needChannel = (a.shadeHideChargeNotif && pkg == "com.android.settings") ||
-            (a.shadeHideAdbNotif && pkg == "android")
+            (a.shadeHideAdbNotif && pkg == "android") ||
+            (a.shadeHideOverlayNotif && pkg == "android")
         val channel = if (needChannel) {
             val notification = Refl.methodNamed(sbn.javaClass, "getNotification", 0)?.invoke(sbn)
             if (notification != null) {
@@ -245,6 +246,11 @@ internal object NotifCenterHook {
         // 3. Hide USB Debugging Notification
         if (a.shadeHideAdbNotif && pkg == "android" && channel == "DEVELOPER_IMPORTANT") {
             logDebug("matchesHiddenNotif: USB debugging notification suppressed (pkg=$pkg, channel=$channel)")
+            return true
+        }
+        // 4. Hide the system "displaying over other apps" notification.
+        if (a.shadeHideOverlayNotif && pkg == "android" && channel?.startsWith("com.android.server.wm.AlertWindowNotification - ") == true) {
+            logDebug("matchesHiddenNotif: overlay notification suppressed (pkg=$pkg, channel=$channel)")
             return true
         }
         return false

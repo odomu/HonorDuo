@@ -540,6 +540,8 @@
     <string name="shade_hide_hotspot_notif_summary">隐藏「正在共享热点」系统通知</string>
     <string name="shade_hide_adb_notif_title">隐藏 USB 调试通知</string>
     <string name="shade_hide_adb_notif_summary">隐藏「已连接 USB 调试」系统通知</string>
+    <string name="shade_hide_overlay_notif_title">隐藏应用上层显示通知</string>
+    <string name="shade_hide_overlay_notif_summary">隐藏应用「正在其他应用的上层显示内容」系统通知</string>
     <string name="bt_battery_title">蓝牙电量</string>
     <string name="bt_battery_summary">蓝牙耳机连接时显示剩余电量；放入圆环/胶囊时可按下方样式画线条或数字，环外固定显示数字。</string>
     <string name="bt_battery_style_title">显示样式</string>
