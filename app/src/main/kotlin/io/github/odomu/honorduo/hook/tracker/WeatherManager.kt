@@ -55,7 +55,7 @@ internal object WeatherManager {
     )
 
     data class WeatherData(val condition: String, val tempC: Int) {
-        fun text(): String = "$condition ${tempC}°C"
+        fun text(): String = if (condition.isBlank()) tempText() else "$condition ${tempC}°C"
         fun tempText(): String = "${tempC}°C"
     }
 
@@ -141,7 +141,7 @@ internal object WeatherManager {
     fun onConfigChanged(context: Context) {
         val a = ModuleConfig.appearance()
         logDebug("onConfigChanged: enabled=${a.enabled}, clockWeather=${a.clockWeather}, shadeWeather=${a.shadeWeather}, currentData=$data")
-        if (a.enabled && (a.clockWeather || a.shadeWeather)) {
+        if (a.enabled && (a.clockWeather || a.shadeWeather || a.clockPatternWantsWeather)) {
             fetchAsync(context)
         }
     }
@@ -152,7 +152,10 @@ internal object WeatherManager {
             return
         }
         val a = ModuleConfig.appearance()
-        if (!a.enabled || (!a.clockWeather && !a.shadeWeather)) {
+        // The clock's own pattern can ask for the weather with its `W` token without the
+        // weather switch being on: in that mode the token is what puts the reading on
+        // screen, so it is what keeps the fetch alive.
+        if (!a.enabled || (!a.clockWeather && !a.shadeWeather && !a.clockPatternWantsWeather)) {
             logDebug("fetchAsync skipped: weather features disabled")
             return
         }

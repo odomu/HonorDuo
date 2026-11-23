@@ -538,6 +538,12 @@ internal object GlyphInk {
     @Volatile
     private var sFontGeneration = 0
 
+    /** One entry per weight in use, flushed whenever [sFontGeneration] moves. */
+    private val sTypefaceWeights = IntArray(9)
+    private val sTypefaceFaces = arrayOfNulls<Typeface>(9)
+    private var sTypefaceCount = 0
+    private var sTypefaceGeneration = -1
+
     private const val FAKE_BOLD_FROM = 600
 
     private var sTextGeneration = -1
@@ -562,11 +568,42 @@ internal object GlyphInk {
     @JvmStatic
     fun fakeBoldFor(weight: Int): Boolean = sFontFace != null && weight >= FAKE_BOLD_FROM
 
+    /**
+     * A counter that moves whenever the chosen font file moves.
+     *
+     * Layouts that keep measured advances between frames have to key them on this as
+     * well as on the text and size: a new face changes every width while the string
+     * stays the same, and a cache that only watched the string would keep the old
+     * face's spacing under the new face's glyphs.
+     */
+    @JvmStatic
+    fun fontGeneration(): Int = sFontGeneration
 
+
+    /**
+     * The face at [weight], created once per weight and font generation.
+     *
+     * `Typeface.create` is not free: with a user-installed font it builds a new
+     * `Typeface` - and a new native handle - every call, and this is asked for once per
+     * frame by each clock and glyph that draws text. The nine weights the sliders offer
+     * fit in fixed arrays, so the lookup neither allocates nor boxes.
+     */
     @JvmStatic
     fun typefaceFor(weight: Int): Typeface {
-        val base = sFontFace ?: TEXT_BASE
-        return Typeface.create(base, weight, false)
+        if (sTypefaceGeneration != sFontGeneration) {
+            sTypefaceCount = 0
+            sTypefaceGeneration = sFontGeneration
+        }
+        for (i in 0 until sTypefaceCount) {
+            if (sTypefaceWeights[i] == weight) return sTypefaceFaces[i]!!
+        }
+        val made = Typeface.create(sFontFace ?: TEXT_BASE, weight, false)
+        if (sTypefaceCount < sTypefaceWeights.size) {
+            sTypefaceWeights[sTypefaceCount] = weight
+            sTypefaceFaces[sTypefaceCount] = made
+            sTypefaceCount++
+        }
+        return made
     }
 
 

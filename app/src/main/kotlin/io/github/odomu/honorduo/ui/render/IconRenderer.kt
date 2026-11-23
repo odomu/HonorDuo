@@ -449,7 +449,11 @@ internal object IconRenderer {
             val dateStr = if (a.clockDate) StatusState.sClockDate else ""
             val wkStr = if (a.clockWeekday) StatusState.sClockWeekday else ""
             val lunarStr = if (a.clockLunar) StatusState.sClockLunar else ""
-            val weatherStr = if (a.clockWeather) (StatusState.sWeather.ifEmpty { "雾 18°C" }) else ""
+            val weatherStr = if (a.clockWeather || a.clockPatternWantsWeather) {
+                StatusState.sWeather.ifEmpty { "雾 18°C" }
+            } else {
+                ""
+            }
             drawPreviewClock(c, width, height, sample, dateStr, wkStr, lunarStr, weatherStr, a, fg)
             return true
         }

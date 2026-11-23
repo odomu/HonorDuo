@@ -22,6 +22,7 @@ import io.github.odomu.honorduo.model.ModuleConfig
 import io.github.odomu.honorduo.model.Prefs
 import io.github.odomu.honorduo.model.StatusAppearance
 import io.github.odomu.honorduo.ui.render.GlyphInk
+import io.github.odomu.honorduo.ui.render.WeatherIconDrawer
 import io.github.odomu.honorduo.ui.view.BarClockView
 import java.util.WeakHashMap
 
@@ -201,17 +202,67 @@ internal object BarClockManager {
         if (!ScreenStateTracker.isScreenOn || !BarVisibility.shown ||
             clocks.keys.none { it.isShown && usesRenderer(it, a) }
         ) return
-        val period = if (a.clockSeconds) 1_000L else 60_000L
+        // A pattern carrying its own seconds field is the same promise as the seconds
+        // switch: the text changes every second, so the tick has to follow it.
+        val period = if (a.clockSeconds || a.clockPatternHasSeconds) 1_000L else 60_000L
         val now = System.currentTimeMillis()
         handler.postDelayed(tick, period - now % period + 20L)
     }
 
+    /** The last reading's label and the style it was built for. */
+    private var weatherFor: WeatherManager.WeatherData? = null
+    private var weatherStyleFor = Int.MIN_VALUE
+    private var weatherLabel = ""
+
+    /**
+     * The weather as the pattern's `W` token spells it, in [style].
+     *
+     * The style is the same one the built-in caption uses. Text and symbol styles
+     * produce text; the vector styles produce the marker the pattern renderers replace
+     * with the drawn icon.
+     */
+    private fun weatherText(data: WeatherManager.WeatherData?, style: Int): String {
+        if (data == null) {
+            weatherFor = null
+            weatherStyleFor = Int.MIN_VALUE
+            weatherLabel = ""
+            return ""
+        }
+        if (data === weatherFor && style == weatherStyleFor) return weatherLabel
+        // Two strings per new reading or style, not per measure: this is called from the
+        // native clock's measure hook as well as from the ticker, and an unchanged input
+        // should cost nothing there.
+        val label = WeatherIconDrawer.patternLabel(data.condition, data.tempText(), style)
+        weatherFor = data
+        weatherStyleFor = style
+        weatherLabel = label
+        return label
+    }
+
     private fun updateBarClock(view: BarClockView, a: StatusAppearance, native: TextView, availableWidth: Int = native.measuredWidth) {
-        val texts = ClockTicker.barTexts(a.clockDate, a.clockWeekday, a.clockDateFormat, a.clockWeekdayFormat, a.clockLunar)
+        // Install the chosen face before any measurement: every advance below depends
+        // on it, and the generation it bumps is what invalidates the view's memoized
+        // layout when only the font file changed.
+        GlyphInk.setFont(a.fontPath)
+        val data = WeatherManager.data
+        val pattern = if (a.clockPatternDraws) a.clockPatternText else ""
+        val patternWeather = if (pattern.isNotEmpty() && a.clockPatternWantsWeather) {
+            weatherText(data, a.clockWeatherStyle)
+        } else {
+            ""
+        }
+        val texts = ClockTicker.barTextsFor(a, patternWeather)
         val userScale = a.clockSize / Prefs.DEF_CLOCK_SIZE.toFloat()
         val ink = StatusBarIconManager.foreground(native, native.currentTextColor)
         val isDark = GlyphInk.isDarkBackground(ink)
-        val weather = if (a.clockWeather) WeatherManager.data else null
+        // The pattern carries the reading itself, but the vector styles need the
+        // condition for the drawn icon. The built-in caption is suppressed in pattern
+        // mode, so passing it here only feeds the icon.
+        val weather = when {
+            pattern.isEmpty() -> if (a.clockWeather) data else null
+            a.clockPatternWantsWeather -> data
+            else -> null
+        }
         val density = native.resources.displayMetrics.density
         view.apply(
             texts[0], texts[1], texts[2], texts[3],
@@ -226,6 +277,10 @@ internal object BarClockManager {
             topOffsetX = a.clockTopOffsetX * density, bottomOffsetX = a.clockBottomOffsetX * density,
             lunarGap = a.clockLunarGap * density, rowGap = a.clockRowGap * density,
             availableWidth = availableWidth,
+            patternLayout = pattern.isNotEmpty(),
+            dateSize = a.clockDateSize,
+            weekdaySize = a.clockWeekdaySize,
+            weatherSize = a.clockWeatherSize,
         )
         view.digitColors = if (isDark) a.clockDigitColorsOnDark else a.clockDigitColorsOnLight
     }

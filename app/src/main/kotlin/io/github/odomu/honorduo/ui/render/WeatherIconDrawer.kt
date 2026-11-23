@@ -14,6 +14,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import io.github.odomu.honorduo.model.Prefs
+import io.github.odomu.honorduo.ui.render.geometry.RectGeometry
 
 /**
  * Draws sharp, procedural vector weather icons on Canvas directly with exact scale and ink color.
@@ -102,6 +104,56 @@ internal object WeatherIconDrawer {
         condition.contains("阴") -> "\u2601"
         condition.contains("多云") -> "\u26C5"
         else -> "\u2600"
+    }
+
+    /**
+     * The marker that asks the pattern renderers to draw the vector weather icon.
+     *
+     * A private-use character, not text the user can type: it travels in the formatted
+     * line where `W` was, and `BarClockView` / the preview replace it with the drawn
+     * icon at the exact width they measure.
+     */
+    const val PATTERN_ICON = '\uE000'
+
+    /**
+     * The pattern's `W` reading for [condition] and [temp] in [style].
+     *
+     * `TEXT` is the condition and temperature, the symbol styles prefix the system
+     * glyph, and the vector styles emit [PATTERN_ICON] so the Canvas renderer can draw
+     * the same icon the built-in caption draws. A caller that can only draw text (the
+     * Compose sample) normalizes the style first.
+     */
+    fun patternLabel(condition: String, temp: String, style: Int): String {
+        val body = if (condition.isBlank()) temp else "$condition $temp"
+        return when (style) {
+            Prefs.WEATHER_STYLE_ICON -> "$PATTERN_ICON $temp"
+            Prefs.WEATHER_STYLE_ICON_TEXT -> "$PATTERN_ICON $body"
+            Prefs.WEATHER_STYLE_SYMBOL -> glyphFor(condition) + " " + temp
+            Prefs.WEATHER_STYLE_SYMBOL_TEXT -> glyphFor(condition) + " " + body
+            else -> body
+        }
+    }
+
+    /**
+     * A pattern line's width at [size], measuring [PATTERN_ICON] as the drawn icon.
+     *
+     * The marker is not a glyph, so `Paint.measureText` would use a missing-glyph
+     * advance; both renderers have to budget the icon's own width instead.
+     */
+    fun patternWidth(paint: Paint, text: String, size: Float): Float {
+        paint.textSize = size
+        if (text.indexOf(PATTERN_ICON) < 0) return paint.measureText(text)
+        var width = 0f
+        var start = 0
+        var at = text.indexOf(PATTERN_ICON)
+        while (at >= 0) {
+            width += paint.measureText(text, start, at)
+            width += size * RectGeometry.WEATHER_ICON_SCALE
+            start = at + 1
+            at = text.indexOf(PATTERN_ICON, start)
+        }
+        width += paint.measureText(text, start, text.length)
+        return width
     }
 
     private fun String.containsAny(vararg needles: String): Boolean =

@@ -15,6 +15,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import io.github.odomu.honorduo.hook.statusbar.BarClockManager
+import io.github.odomu.honorduo.hook.statusbar.ClockTicker
+import io.github.odomu.honorduo.model.ClockPattern
 import io.github.odomu.honorduo.model.Prefs
 import io.github.odomu.honorduo.model.StatusAppearance
 import io.github.odomu.honorduo.model.StatusState
@@ -29,6 +32,7 @@ import io.github.odomu.honorduo.ui.render.GlyphInk.measureType
 import io.github.odomu.honorduo.ui.render.GlyphInk.withAlpha
 import io.github.odomu.honorduo.ui.render.OutSignalRenderer.snapArrow
 import io.github.odomu.honorduo.ui.render.geometry.RectGeometry
+import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -112,6 +116,13 @@ internal object OutSignalRenderer {
         a: StatusAppearance, fg: Int,
     ) {
         applyWeight(a.clockWeight)
+        // Under a pattern the string is the whole line, so it is drawn as such: the
+        // separate date/weekday/lunar rows are tokens inside it, and drawing them
+        // beside it again would preview a layout the status bar never shows.
+        if (a.clockPatternDraws) {
+            drawPreviewPattern(c, width, height, a, fg, weather)
+            return
+        }
         val userScale = a.clockSize / Prefs.DEF_CLOCK_SIZE.toFloat()
         val isDark = isDarkBackground(fg)
         val wkColor = if (isDark) a.clockWeekdayColorOnDark else a.clockWeekdayColorOnLight
@@ -126,7 +137,10 @@ internal object OutSignalRenderer {
 
         val isBalanced = a.clockStyle == Prefs.CLOCK_STYLE_BALANCED
         var timeSize = height * 0.45f * userScale
-        var lineSize = timeSize * PREVIEW_DATE_SCALE
+        val dateScale = a.clockDateSize / 100f
+        val weekdayScale = a.clockWeekdaySize / 100f
+        val weatherScale = a.clockWeatherSize / 100f
+        var lineSize = timeSize * dateScale
         val lunarGap = a.clockLunarGap.toFloat()
         val rowGap = a.clockRowGap.toFloat()
         val topOffsetX = a.clockTopOffsetX.toFloat()
@@ -135,15 +149,13 @@ internal object OutSignalRenderer {
         val previewCondition = if (weather.contains(" ")) weather.substringBefore(" ") else weather
         val previewTemp = if (weather.contains(" ")) weather.substringAfter(" ") else ""
 
-        fun vectorWeather(): Boolean =
-            a.clockWeatherStyle == Prefs.WEATHER_STYLE_ICON || a.clockWeatherStyle == Prefs.WEATHER_STYLE_ICON_TEXT
+        fun vectorWeather(): Boolean = Prefs.isVectorWeatherStyle(a.clockWeatherStyle)
 
-        fun symbolWeather(): Boolean =
-            a.clockWeatherStyle == Prefs.WEATHER_STYLE_SYMBOL || a.clockWeatherStyle == Prefs.WEATHER_STYLE_SYMBOL_TEXT
+        fun symbolWeather(): Boolean = Prefs.isSymbolWeatherStyle(a.clockWeatherStyle)
 
         fun weatherLabel(): String {
             if (weather.isEmpty()) return ""
-            if (a.clockWeatherStyle == Prefs.WEATHER_STYLE_ICON || a.clockWeatherStyle == Prefs.WEATHER_STYLE_SYMBOL) {
+            if (Prefs.isTempOnlyWeatherStyle(a.clockWeatherStyle)) {
                 return previewTemp.ifEmpty { weather }
             }
             return weather
@@ -192,12 +204,17 @@ internal object OutSignalRenderer {
             val step = lineSize * 0.28f
             val wordStep = lineSize * 0.16f
             val hasTop = date.isNotEmpty() || weekday.isNotEmpty() || weather.isNotEmpty()
-            TEXT.textSize = lineSize
+            var dateSz = lineSize
+            var weekdaySz = timeSize * weekdayScale
+            var weatherSz = timeSize * weatherScale
+            TEXT.textSize = dateSz
             val dtW = if (date.isEmpty()) 0f else TEXT.measureText(date)
+            TEXT.textSize = weekdaySz
             val wkW = if (weekday.isEmpty()) 0f else TEXT.measureText(weekday)
-            val wtW = weatherWidth(lineSize)
+            val wtW = weatherWidth(weatherSz)
             val topW = rowWidth(floatArrayOf(dtW, wkW, wtW), wordStep)
 
+            TEXT.textSize = dateSz
             val lnW = if (lunar.isEmpty()) 0f else TEXT.measureText(lunar)
             TEXT.textSize = timeSize
             val tmW = TEXT.measureText(time)
@@ -209,11 +226,15 @@ internal object OutSignalRenderer {
                 val scale = clear / widest
                 timeSize *= scale
                 lineSize *= scale
+                dateSz = lineSize
+                weekdaySz = timeSize * weekdayScale
+                weatherSz = timeSize * weatherScale
             }
             val gap = rowGap
             TEXT.textSize = timeSize
             val timeInk = TEXT.fontMetrics.let { it.descent - it.ascent }
-            TEXT.textSize = lineSize
+            val topSz = maxOf(dateSz, maxOf(weekdaySz, weatherSz))
+            TEXT.textSize = topSz
             val lineInk = TEXT.fontMetrics.let { it.descent - it.ascent }
             val totalH = (if (hasTop) lineInk + gap else 0f) + timeInk
             var rowTop = height / 2f - totalH / 2f
@@ -222,18 +243,28 @@ internal object OutSignalRenderer {
             if (hasTop) {
                 TEXT.textAlign = Paint.Align.LEFT
                 val baseline = rowTop - TEXT.fontMetrics.ascent
+                TEXT.textSize = topSz
+                TEXT.getTextBounds("0", 0, 1, inkBounds)
+                val refCentre = baseline + (inkBounds.top + inkBounds.bottom) * 0.5f
+                fun baseFor(sz: Float): Float {
+                    TEXT.textSize = sz
+                    TEXT.getTextBounds("0", 0, 1, inkBounds)
+                    return refCentre - (inkBounds.top + inkBounds.bottom) * 0.5f
+                }
                 var x = cx - topW / 2f + topOffsetX
                 if (date.isNotEmpty()) {
                     TEXT.color = dtDrawColor
-                    c.drawText(date, x, baseline, TEXT)
+                    TEXT.textSize = dateSz
+                    c.drawText(date, x, baseFor(dateSz), TEXT)
                     x += TEXT.measureText(date) + wordStep
                 }
                 if (weekday.isNotEmpty()) {
                     TEXT.color = wkDrawColor
-                    c.drawText(weekday, x, baseline, TEXT)
+                    TEXT.textSize = weekdaySz
+                    c.drawText(weekday, x, baseFor(weekdaySz), TEXT)
                     x += TEXT.measureText(weekday) + wordStep
                 }
-                drawWeather(x, baseline, lineSize)
+                drawWeather(x, baseFor(weatherSz), weatherSz)
                 rowTop += lineInk + gap
             }
 
@@ -245,7 +276,7 @@ internal object OutSignalRenderer {
             if (lunar.isNotEmpty()) {
                 TEXT.getTextBounds(time, 0, time.length, inkBounds)
                 val timeCentre = timeBaseline + (inkBounds.top + inkBounds.bottom) * 0.5f
-                TEXT.textSize = lineSize
+                TEXT.textSize = dateSz
                 TEXT.getTextBounds(lunar, 0, lunar.length, inkBounds)
                 val lunarBaseline = timeCentre - (inkBounds.top + inkBounds.bottom) * 0.5f
                 TEXT.color = lnDrawColor
@@ -261,12 +292,16 @@ internal object OutSignalRenderer {
         } else {
             val step = lineSize * 0.2f
             val wordStep = lineSize * 0.16f
-            TEXT.textSize = lineSize
+            var dateSz = lineSize
+            var weekdaySz = timeSize * weekdayScale
+            var weatherSz = timeSize * weatherScale
+            TEXT.textSize = weekdaySz
             val wkW = if (weekday.isEmpty()) 0f else TEXT.measureText(weekday)
+            TEXT.textSize = dateSz
             val dtW = if (date.isEmpty()) 0f else TEXT.measureText(date)
             val effectiveLunarGap = if (date.isNotEmpty() && lunar.isNotEmpty()) max(lunarGap, wordStep) else 0f
             val lnW = if (lunar.isEmpty()) 0f else TEXT.measureText(lunar)
-            val wtW = weatherWidth(lineSize)
+            val wtW = weatherWidth(weatherSz)
             TEXT.textSize = timeSize
             val tmW = TEXT.measureText(time)
             val topW = rowWidth(floatArrayOf(tmW, wtW), step)
@@ -285,28 +320,35 @@ internal object OutSignalRenderer {
                 val scale = clear / widest
                 timeSize *= scale
                 lineSize *= scale
+                dateSz = lineSize
+                weekdaySz = timeSize * weekdayScale
+                weatherSz = timeSize * weatherScale
             }
             val gap = rowGap
+            TEXT.textSize = weatherSz
+            val weatherInk = TEXT.fontMetrics.let { it.descent - it.ascent }
             TEXT.textSize = timeSize
             val timeInk = TEXT.fontMetrics.let { it.descent - it.ascent }
-            TEXT.textSize = lineSize
+            val topInk = max(timeInk, weatherInk)
+            val bottomSz = maxOf(dateSz, weekdaySz)
+            TEXT.textSize = bottomSz
             val lineInk = TEXT.fontMetrics.let { it.descent - it.ascent }
             val hasBottom = date.isNotEmpty() || lunar.isNotEmpty() || weekday.isNotEmpty()
-            val totalH = timeInk + (if (hasBottom) lineInk + gap else 0f)
+            val totalH = topInk + (if (hasBottom) lineInk + gap else 0f)
             var top = height / 2f - totalH / 2f
             val cx = width / 2f
 
             // Row 1: Time + Weather, the caption centred on the time's ink.
             TEXT.textAlign = Paint.Align.LEFT
             var currX = cx - topW / 2f + topOffsetX
-            val timeBaseline = top - TEXT.fontMetrics.ascent
             TEXT.textSize = timeSize
+            val timeBaseline = top - TEXT.fontMetrics.ascent
             TEXT.getTextBounds("0", 0, 1, inkBounds)
             val timeInkCentre = timeBaseline + (inkBounds.top + inkBounds.bottom) * 0.5f
             val label = weatherLabel()
             var captionBaseline = timeBaseline
             if (label.isNotEmpty()) {
-                TEXT.textSize = lineSize
+                TEXT.textSize = weatherSz
                 TEXT.getTextBounds("0", 0, 1, inkBounds)
                 captionBaseline = timeInkCentre - (inkBounds.top + inkBounds.bottom) * 0.5f
             }
@@ -317,30 +359,179 @@ internal object OutSignalRenderer {
                 if (isDark) a.clockDigitColorsOnDark else a.clockDigitColorsOnLight, fg,
             )
             currX += TEXT.measureText(time) + step
-            drawWeather(currX, captionBaseline, lineSize)
+            drawWeather(currX, captionBaseline, weatherSz)
 
             // Row 2: Date + Lunar + Weekday.
             if (hasBottom) {
-                top += timeInk + gap
+                top += topInk + gap
                 var botX = cx - botW / 2f + bottomOffsetX
+                TEXT.textSize = bottomSz
                 val yBaseline = top - TEXT.fontMetrics.ascent
-                TEXT.textSize = lineSize
+                TEXT.getTextBounds("0", 0, 1, inkBounds)
+                val refCentre = yBaseline + (inkBounds.top + inkBounds.bottom) * 0.5f
+                fun baseFor(sz: Float): Float {
+                    TEXT.textSize = sz
+                    TEXT.getTextBounds("0", 0, 1, inkBounds)
+                    return refCentre - (inkBounds.top + inkBounds.bottom) * 0.5f
+                }
                 if (date.isNotEmpty()) {
                     TEXT.color = dtDrawColor
-                    c.drawText(date, botX, yBaseline, TEXT)
+                    TEXT.textSize = dateSz
+                    c.drawText(date, botX, baseFor(dateSz), TEXT)
                     botX += TEXT.measureText(date) + (if (lunar.isNotEmpty()) effectiveLunarGap else wordStep)
                 }
                 if (lunar.isNotEmpty()) {
                     TEXT.color = lnDrawColor
-                    c.drawText(lunar, botX, yBaseline, TEXT)
+                    TEXT.textSize = dateSz
+                    c.drawText(lunar, botX, baseFor(dateSz), TEXT)
                     botX += TEXT.measureText(lunar) + wordStep
                 }
                 if (weekday.isNotEmpty()) {
                     TEXT.color = wkDrawColor
-                    c.drawText(weekday, botX, yBaseline, TEXT)
+                    TEXT.textSize = weekdaySz
+                    c.drawText(weekday, botX, baseFor(weekdaySz), TEXT)
                 }
             }
         }
+    }
+
+
+    /**
+     * The pattern's own text, drawn the way the bar draws it.
+     *
+     * Same sizes and same line advance as `BarClockView`: the first line at the clock's
+     * size, the rest at the caption's, with the caption's box pulled up by the shared
+     * line spacing. A preview that laid the lines out differently would show a gap the
+     * status bar does not have, which is exactly the kind of drift this cell exists to
+     * prevent.
+     */
+    private fun drawPreviewPattern(
+        c: Canvas, width: Int, height: Int, a: StatusAppearance, fg: Int, weather: String,
+    ) {
+        val at = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 1)
+            set(Calendar.SECOND, 1)
+            set(Calendar.MILLISECOND, 0)
+        }.time
+        // The sample arrives as one "condition temp" string; the pattern's W has to use
+        // the same style the bar does, so it is split and rebuilt here rather than
+        // passed through as plain text.
+        val condition = if (weather.contains(" ")) weather.substringBefore(" ") else weather
+        val temp = if (weather.contains(" ")) weather.substringAfter(" ") else ""
+        val patternWeather = if (weather.isEmpty()) {
+            ""
+        } else {
+            WeatherIconDrawer.patternLabel(condition, temp, a.clockWeatherStyle)
+        }
+        val text = ClockTicker.formatPattern(
+            at, a.clockPatternText, a.clockWeekdayFormat, patternWeather, styled = true,
+        )
+        val lines = text.split('\n').dropLastWhile { it.isEmpty() }
+        if (lines.isEmpty()) return
+        val userScale = a.clockSize / Prefs.DEF_CLOCK_SIZE.toFloat()
+        val base = height * 0.45f * userScale
+        val dateScale = a.clockDateSize / 100f
+        val weekdayScale = a.clockWeekdaySize / 100f
+        val weatherScale = a.clockWeatherSize / 100f
+        val auxMax = maxOf(dateScale, weekdayScale, weatherScale)
+        val gap = a.clockRowGap.toFloat()
+
+        fun fullHeight(size: Float): Float {
+            TEXT.textSize = size
+            TEXT.getFontMetrics(PREVIEW_METRICS)
+            return PREVIEW_METRICS.descent - PREVIEW_METRICS.ascent
+        }
+
+        fun advance(size: Float): Float =
+            fullHeight(size) * BarClockManager.BAR_CLOCK_LINE_SPACING
+
+        val textHeight = if (lines.size == 1) {
+            fullHeight(base)
+        } else {
+            var run = 0f
+            for (i in 0 until lines.lastIndex) run += advance(if (i == 0) base else base * auxMax)
+            run += fullHeight(base * auxMax)
+            max(run, fullHeight(base))
+        }
+        val gaps = gap * (lines.size - 1)
+        val scale = if (textHeight + gaps > height && textHeight > 0f) {
+            ((height - gaps).coerceAtLeast(0f) / textHeight).coerceAtMost(1f)
+        } else {
+            1f
+        }
+        val firstSize = base * scale
+        var top = (height - (textHeight * scale + gaps)) / 2f
+        TEXT.textAlign = Paint.Align.LEFT
+
+        fun sizeOf(role: Char, lineIndex: Int): Float =
+            firstSize * ClockPattern.roleScale(role, lineIndex, dateScale, weekdayScale, weatherScale)
+
+        fun runWidth(text: String, size: Float): Float =
+            WeatherIconDrawer.patternWidth(TEXT, text, size)
+
+        fun drawRun(c: Canvas, text: String, startX: Float, baseline: Float, size: Float) {
+            TEXT.textSize = size
+            var x = startX
+            var start = 0
+            var at = text.indexOf(WeatherIconDrawer.PATTERN_ICON)
+            while (at >= 0) {
+                TEXT.color = fg
+                c.drawText(text, start, at, x, baseline, TEXT)
+                x += TEXT.measureText(text, start, at)
+                TEXT.getTextBounds("0", 0, 1, TEXT_INK)
+                val inkCentre = baseline + (TEXT_INK.top + TEXT_INK.bottom) * 0.5f
+                val iconSize = size * RectGeometry.WEATHER_ICON_SCALE
+                WeatherIconDrawer.drawWeatherIcon(
+                    c,
+                    WeatherIconDrawer.parseWeatherType(condition),
+                    x,
+                    inkCentre - iconSize * 0.5f,
+                    iconSize,
+                    fg,
+                )
+                x += iconSize
+                start = at + 1
+                at = text.indexOf(WeatherIconDrawer.PATTERN_ICON, start)
+            }
+            TEXT.color = fg
+            c.drawText(text, start, text.length, x, baseline, TEXT)
+        }
+
+        for (i in lines.indices) {
+            val runs = ClockPattern.roleRuns(lines[i])
+            val baseSize = if (i == 0) firstSize else firstSize * dateScale
+            TEXT.textSize = baseSize
+            TEXT.getFontMetrics(PREVIEW_METRICS)
+            val baseBaseline = top - PREVIEW_METRICS.ascent
+            TEXT.getTextBounds("0", 0, 1, TEXT_INK)
+            val baseCentre = baseBaseline + (TEXT_INK.top + TEXT_INK.bottom) * 0.5f
+            val nudge = if (i == 0) a.clockTopOffsetX.toFloat() else a.clockBottomOffsetX.toFloat()
+            var lineWidth = 0f
+            var lineMax = baseSize
+            val widths = FloatArray(runs.size)
+            for (index in runs.indices) {
+                val run = runs[index]
+                val size = sizeOf(run.role, i)
+                if (size > lineMax) lineMax = size
+                val width = runWidth(run.text, size)
+                widths[index] = width
+                lineWidth += width
+            }
+            var x = width / 2f - lineWidth / 2f + nudge
+            for (index in runs.indices) {
+                val run = runs[index]
+                val size = sizeOf(run.role, i)
+                TEXT.textSize = size
+                TEXT.getTextBounds("0", 0, 1, TEXT_INK)
+                val baseline = baseCentre - (TEXT_INK.top + TEXT_INK.bottom) * 0.5f
+                drawRun(c, run.text, x, baseline, size)
+                x += widths[index]
+            }
+            top += advance(lineMax)
+            if (i < lines.lastIndex) top += gap
+        }
+        TEXT.textAlign = Paint.Align.LEFT
     }
 
 
@@ -358,8 +549,8 @@ internal object OutSignalRenderer {
     }
 
 
-    /** The preview's date line, as a share of the time's size. */
-    private const val PREVIEW_DATE_SCALE = 0.74f
+    /** Scratch for the preview's font metrics; the settings cell draws on one thread. */
+    private val PREVIEW_METRICS = Paint.FontMetrics()
 
 
     /**
@@ -573,7 +764,6 @@ internal object OutSignalRenderer {
         RectGeometry.STACK_DOT_GAP + a.outSignalMargin.coerceIn(0, 16) * 0.5f
 
 
-    // --- DOTS STYLE CONSTANTS ---
     private const val DOTS_ACTIVITY_ARROW_W = 1.35f
 
     private const val DOTS_ACTIVITY_GAP = 0.6f
@@ -592,7 +782,6 @@ internal object OutSignalRenderer {
         RectGeometry.STACK_ROW_H * 0.12f
 
 
-    // --- ROWS STYLE CONSTANTS ---
     private const val ROWS_ACTIVITY_ARROW_W = 1.15f
 
     private const val ROWS_ACTIVITY_GAP = 0.5f
