@@ -756,9 +756,40 @@ object Prefs {
     const val KEY_CLOCK_BOTTOM_OFFSET_X = "clock_bottom_offset_x"
     const val KEY_CLOCK_LUNAR_GAP = "clock_lunar_gap"
     const val KEY_CLOCK_ROW_GAP = "clock_row_gap"
+    const val KEY_CLOCK_DATE_SIZE = "clock_date_size"
+    const val KEY_CLOCK_WEEKDAY_SIZE = "clock_weekday_size"
+    const val KEY_CLOCK_WEATHER_SIZE = "clock_weather_size"
     const val KEY_CLOCK_LUNAR = "clock_lunar"
     const val KEY_CLOCK_DATE_FORMAT = "clock_date_format"
     const val KEY_CLOCK_WEEKDAY_FORMAT = "clock_weekday_format"
+
+    /**
+     * The status-bar clock's own format string, and whether it is in force.
+     *
+     * A pair of keys of its own rather than a fifth entry in [KEY_CLOCK_DATE_FORMAT]:
+     * the pattern replaces the clock's whole text - the date, the weekday, the lunar
+     * date and the weather are tokens *inside* it - so it is not one more preset of
+     * the date line, and it cannot be stored as one.
+     *
+     * The vocabulary is the calendar's, with two letters of the module's own that the
+     * platform never uses for a clock: `W` for the weather text and `L` for the lunar
+     * date. Both are readings this module draws, so they are spelled in the clock's
+     * alphabet rather than given a separate syntax - see [ClockPattern], which also owns the
+     * switch-to-token editing that keeps the two views of this line in step.
+     */
+    const val KEY_CLOCK_PATTERN_ON = "clock_pattern_on"
+    const val KEY_CLOCK_PATTERN = "clock_pattern"
+
+    /**
+     * Whether the user authored [KEY_CLOCK_PATTERN] themselves.
+     *
+     * Settings-process state, not part of the appearance snapshot: it decides what
+     * happens the next time the pattern is switched on. Without it the switch had to
+     * guess from the string's value, and a string seeded from the switches could never
+     * be replaced by later switch edits. Absent means "not authored": an install from
+     * before this key falls back to comparing the string with the shipped example.
+     */
+    const val KEY_CLOCK_PATTERN_CUSTOM = "clock_pattern_custom"
     const val KEY_COLOR_CLOCK_WEEKDAY_ON_DARK = "color_clock_weekday_on_dark"
     const val KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT = "color_clock_weekday_on_light"
     const val KEY_COLOR_CLOCK_DATE_ON_DARK = "color_clock_date_on_dark"
@@ -811,6 +842,30 @@ object Prefs {
         WEATHER_STYLE_ICON_TEXT -> WEATHER_STYLE_SYMBOL_TEXT
         else -> style
     }
+
+    /**
+     * The text-only equivalent of a stored style.
+     *
+     * The dialog's Compose sample cannot draw the vector icon, so it shows the style's
+     * own symbol form. Canvas renderers keep the vector style and draw the icon.
+     */
+    fun normalizeTextWeatherStyle(style: Int): Int = when (style) {
+        WEATHER_STYLE_ICON -> WEATHER_STYLE_SYMBOL
+        WEATHER_STYLE_ICON_TEXT -> WEATHER_STYLE_SYMBOL_TEXT
+        else -> style
+    }
+
+    /** True for the styles drawn as the module's vector icon. */
+    fun isVectorWeatherStyle(style: Int): Boolean =
+        style == WEATHER_STYLE_ICON || style == WEATHER_STYLE_ICON_TEXT
+
+    /** True for the styles drawn with the system's weather glyph. */
+    fun isSymbolWeatherStyle(style: Int): Boolean =
+        style == WEATHER_STYLE_SYMBOL || style == WEATHER_STYLE_SYMBOL_TEXT
+
+    /** True for the styles that show the temperature without the condition text. */
+    fun isTempOnlyWeatherStyle(style: Int): Boolean =
+        style == WEATHER_STYLE_ICON || style == WEATHER_STYLE_SYMBOL
 
     const val CLOCK_STYLE_CLASSIC = 0
     const val CLOCK_STYLE_BALANCED = 1
@@ -1390,10 +1445,37 @@ object Prefs {
     const val DEF_CLOCK_TOP_OFFSET_X = 0
     const val DEF_CLOCK_BOTTOM_OFFSET_X = 0
     const val DEF_CLOCK_LUNAR_GAP = 2
-    /** Zero: the two lines are separated by their own line boxes and nothing else. */
-    const val DEF_CLOCK_ROW_GAP = 0
+    /** Two dp: the gap the shipped clock uses between the time and the date row. */
+    const val DEF_CLOCK_ROW_GAP = 2
+    /** Auxiliary text as a percentage of the time's size; 74 matches the built-in rows. */
+    const val DEF_CLOCK_AUX_SIZE = 74
     const val DEF_CLOCK_DATE_FORMAT = CLOCK_DATE_MONTH_DAY
     const val DEF_CLOCK_WEEKDAY_FORMAT = CLOCK_WEEKDAY_ZH_SHORT
+
+    /** Ships off: the clock keeps the system's format until the user asks otherwise. */
+    const val DEF_CLOCK_PATTERN_ON = false
+
+    /**
+     * Whether the user authored the pattern; false means it is derived from the
+     * switches and should render exactly like the built-in rows.
+     */
+    const val DEF_CLOCK_PATTERN_AUTHORED = false
+
+    /**
+     * The pattern a fresh install starts with - the same example the row shows, so the
+     * first thing a user sees in the field is a clock, not an empty line.
+     *
+     * Two lines, because that is the shape this module's clock already has: the time,
+     * then the date beneath it in the caption size.
+     */
+    const val DEF_CLOCK_PATTERN = "HH:mm\nyyyy-MM-dd"
+
+    /**
+     * Generous enough for a full clock line plus fixed text, while still bounded: the
+     * field is a status-bar format, and the drawing shrinks whatever is typed, so this
+     * is a guard against a paste accident rather than a design limit.
+     */
+    const val MAX_CLOCK_PATTERN_LENGTH = 120
     const val DEF_COLOR_CLOCK = 0
     const val DEF_CLOCK_WEATHER = false
     const val DEF_CLOCK_WEATHER_STYLE = WEATHER_STYLE_TEXT
@@ -1423,6 +1505,8 @@ object Prefs {
     const val MAX_CLOCK_LUNAR_GAP = 30
     const val MIN_CLOCK_ROW_GAP = 0
     const val MAX_CLOCK_ROW_GAP = 16
+    const val MIN_CLOCK_AUX_SIZE = 40
+    const val MAX_CLOCK_AUX_SIZE = 100
 
     /** Font size of the centred network type. */
     const val DEF_TYPE_SIZE = DEF_VALUE_SIZE

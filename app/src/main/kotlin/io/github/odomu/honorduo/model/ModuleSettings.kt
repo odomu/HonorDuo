@@ -341,6 +341,29 @@ class ModuleSettings {
     @JvmField
     var clockWeekdayFormat = Prefs.DEF_CLOCK_WEEKDAY_FORMAT
 
+    /** Date/lunar, weekday and weather text size, as a percentage of the time's size. */
+    @JvmField var clockDateSize = Prefs.DEF_CLOCK_AUX_SIZE
+    @JvmField var clockWeekdaySize = Prefs.DEF_CLOCK_AUX_SIZE
+    @JvmField var clockWeatherSize = Prefs.DEF_CLOCK_AUX_SIZE
+
+    /** The clock's own format string is in force - see [Prefs.KEY_CLOCK_PATTERN_ON]. */
+    @JvmField
+    var clockPatternOn = Prefs.DEF_CLOCK_PATTERN_ON
+
+    /** The pattern itself - see [Prefs.KEY_CLOCK_PATTERN]. */
+    @JvmField
+    var clockPattern = Prefs.DEF_CLOCK_PATTERN
+
+    /**
+     * Whether [clockPattern] is the user's own layout.
+     *
+     * False means it is a rendering of the switches (`ClockPattern.fromSwitches`), and
+     * the bar keeps drawing the built-in rows so switching the feature on and off
+     * cannot change the line. True is the only state that uses the pattern renderer.
+     */
+    @JvmField
+    var clockPatternAuthored = Prefs.DEF_CLOCK_PATTERN_AUTHORED
+
     @JvmField var clockWeekdayColorOnDark = Prefs.DEF_COLOR_CLOCK
     @JvmField var clockWeekdayColorOnLight = Prefs.DEF_COLOR_CLOCK
     @JvmField var clockDateColorOnDark = Prefs.DEF_COLOR_CLOCK
@@ -510,6 +533,12 @@ class ModuleSettings {
             clockLunar = Prefs.DEF_CLOCK_LUNAR
             clockDateFormat = Prefs.DEF_CLOCK_DATE_FORMAT
             clockWeekdayFormat = Prefs.DEF_CLOCK_WEEKDAY_FORMAT
+            clockDateSize = Prefs.DEF_CLOCK_AUX_SIZE
+            clockWeekdaySize = Prefs.DEF_CLOCK_AUX_SIZE
+            clockWeatherSize = Prefs.DEF_CLOCK_AUX_SIZE
+            clockPatternOn = Prefs.DEF_CLOCK_PATTERN_ON
+            clockPattern = Prefs.DEF_CLOCK_PATTERN
+            clockPatternAuthored = Prefs.DEF_CLOCK_PATTERN_AUTHORED
             clockWeekdayColorOnDark = Prefs.DEF_COLOR_CLOCK
             clockWeekdayColorOnLight = Prefs.DEF_COLOR_CLOCK
             clockDateColorOnDark = Prefs.DEF_COLOR_CLOCK
@@ -740,6 +769,17 @@ class ModuleSettings {
             s.clockLunar = p.getBoolean(Prefs.KEY_CLOCK_LUNAR, Prefs.DEF_CLOCK_LUNAR)
             s.clockDateFormat = p.getInt(Prefs.KEY_CLOCK_DATE_FORMAT, Prefs.DEF_CLOCK_DATE_FORMAT)
             s.clockWeekdayFormat = p.getInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, Prefs.DEF_CLOCK_WEEKDAY_FORMAT)
+            s.clockDateSize = p.getInt(Prefs.KEY_CLOCK_DATE_SIZE, Prefs.DEF_CLOCK_AUX_SIZE)
+            s.clockWeekdaySize = p.getInt(Prefs.KEY_CLOCK_WEEKDAY_SIZE, Prefs.DEF_CLOCK_AUX_SIZE)
+            s.clockWeatherSize = p.getInt(Prefs.KEY_CLOCK_WEATHER_SIZE, Prefs.DEF_CLOCK_AUX_SIZE)
+            s.clockPatternOn = p.getBoolean(Prefs.KEY_CLOCK_PATTERN_ON, Prefs.DEF_CLOCK_PATTERN_ON)
+            s.clockPattern = p.getString(Prefs.KEY_CLOCK_PATTERN, Prefs.DEF_CLOCK_PATTERN)
+                ?: Prefs.DEF_CLOCK_PATTERN
+            s.clockPatternAuthored = if (p.contains(Prefs.KEY_CLOCK_PATTERN_CUSTOM)) {
+                p.getBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, false)
+            } else {
+                s.clockPattern != Prefs.DEF_CLOCK_PATTERN
+            }
             s.clockWeekdayColorOnDark = p.getInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_DARK, Prefs.DEF_COLOR_CLOCK)
             s.clockWeekdayColorOnLight = p.getInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT, Prefs.DEF_COLOR_CLOCK)
             s.clockDateColorOnDark = p.getInt(Prefs.KEY_COLOR_CLOCK_DATE_ON_DARK, Prefs.DEF_COLOR_CLOCK)
@@ -1087,6 +1127,17 @@ class ModuleSettings {
             s.clockLunar = bundle.getBoolean(Prefs.KEY_CLOCK_LUNAR, Prefs.DEF_CLOCK_LUNAR)
             s.clockDateFormat = bundle.getInt(Prefs.KEY_CLOCK_DATE_FORMAT, Prefs.DEF_CLOCK_DATE_FORMAT)
             s.clockWeekdayFormat = bundle.getInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, Prefs.DEF_CLOCK_WEEKDAY_FORMAT)
+            s.clockDateSize = bundle.getInt(Prefs.KEY_CLOCK_DATE_SIZE, Prefs.DEF_CLOCK_AUX_SIZE)
+            s.clockWeekdaySize = bundle.getInt(Prefs.KEY_CLOCK_WEEKDAY_SIZE, Prefs.DEF_CLOCK_AUX_SIZE)
+            s.clockWeatherSize = bundle.getInt(Prefs.KEY_CLOCK_WEATHER_SIZE, Prefs.DEF_CLOCK_AUX_SIZE)
+            s.clockPatternOn = bundle.getBoolean(Prefs.KEY_CLOCK_PATTERN_ON, Prefs.DEF_CLOCK_PATTERN_ON)
+            s.clockPattern = bundle.getString(Prefs.KEY_CLOCK_PATTERN, Prefs.DEF_CLOCK_PATTERN)
+                ?: Prefs.DEF_CLOCK_PATTERN
+            s.clockPatternAuthored = if (bundle.containsKey(Prefs.KEY_CLOCK_PATTERN_CUSTOM)) {
+                bundle.getBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, false)
+            } else {
+                s.clockPattern != Prefs.DEF_CLOCK_PATTERN
+            }
             s.clockWeekdayColorOnDark = bundle.getInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_DARK, Prefs.DEF_COLOR_CLOCK)
             s.clockWeekdayColorOnLight = bundle.getInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT, Prefs.DEF_COLOR_CLOCK)
             s.clockDateColorOnDark = bundle.getInt(Prefs.KEY_COLOR_CLOCK_DATE_ON_DARK, Prefs.DEF_COLOR_CLOCK)
@@ -1561,6 +1612,12 @@ class ModuleSettings {
         s.clockLunar = clockLunar
         s.clockDateFormat = clockDateFormat
         s.clockWeekdayFormat = clockWeekdayFormat
+        s.clockDateSize = clockDateSize
+        s.clockWeekdaySize = clockWeekdaySize
+        s.clockWeatherSize = clockWeatherSize
+        s.clockPatternOn = clockPatternOn
+        s.clockPattern = clockPattern
+        s.clockPatternAuthored = clockPatternAuthored
         s.clockWeekdayColorOnDark = clockWeekdayColorOnDark
         s.clockWeekdayColorOnLight = clockWeekdayColorOnLight
         s.clockDateColorOnDark = clockDateColorOnDark
@@ -1748,6 +1805,12 @@ class ModuleSettings {
             Prefs.KEY_CLOCK_LUNAR -> clockLunar = src.clockLunar
             Prefs.KEY_CLOCK_DATE_FORMAT -> clockDateFormat = src.clockDateFormat
             Prefs.KEY_CLOCK_WEEKDAY_FORMAT -> clockWeekdayFormat = src.clockWeekdayFormat
+            Prefs.KEY_CLOCK_DATE_SIZE -> clockDateSize = src.clockDateSize
+            Prefs.KEY_CLOCK_WEEKDAY_SIZE -> clockWeekdaySize = src.clockWeekdaySize
+            Prefs.KEY_CLOCK_WEATHER_SIZE -> clockWeatherSize = src.clockWeatherSize
+            Prefs.KEY_CLOCK_PATTERN_ON -> clockPatternOn = src.clockPatternOn
+            Prefs.KEY_CLOCK_PATTERN -> clockPattern = src.clockPattern
+            Prefs.KEY_CLOCK_PATTERN_CUSTOM -> clockPatternAuthored = src.clockPatternAuthored
             Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_DARK -> clockWeekdayColorOnDark = src.clockWeekdayColorOnDark
             Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT -> clockWeekdayColorOnLight = src.clockWeekdayColorOnLight
             Prefs.KEY_COLOR_CLOCK_DATE_ON_DARK -> clockDateColorOnDark = src.clockDateColorOnDark
@@ -1903,6 +1966,12 @@ class ModuleSettings {
         putBoolean(Prefs.KEY_CLOCK_LUNAR, clockLunar)
         putInt(Prefs.KEY_CLOCK_DATE_FORMAT, clockDateFormat)
         putInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, clockWeekdayFormat)
+        putInt(Prefs.KEY_CLOCK_DATE_SIZE, clockDateSize)
+        putInt(Prefs.KEY_CLOCK_WEEKDAY_SIZE, clockWeekdaySize)
+        putInt(Prefs.KEY_CLOCK_WEATHER_SIZE, clockWeatherSize)
+        putBoolean(Prefs.KEY_CLOCK_PATTERN_ON, clockPatternOn)
+        putString(Prefs.KEY_CLOCK_PATTERN, clockPattern)
+        putBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, clockPatternAuthored)
         putInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_DARK, clockWeekdayColorOnDark)
         putInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT, clockWeekdayColorOnLight)
         putInt(Prefs.KEY_COLOR_CLOCK_DATE_ON_DARK, clockDateColorOnDark)
@@ -2047,7 +2116,11 @@ class ModuleSettings {
             // Clock & shade
             clockSeconds == other.clockSeconds && clockDate == other.clockDate && clockWeekday == other.clockWeekday &&
             clockLunar == other.clockLunar && clockDateFormat == other.clockDateFormat &&
-            clockWeekdayFormat == other.clockWeekdayFormat && clockWeather == other.clockWeather &&
+            clockWeekdayFormat == other.clockWeekdayFormat && clockPatternOn == other.clockPatternOn &&
+            clockDateSize == other.clockDateSize && clockWeekdaySize == other.clockWeekdaySize &&
+            clockWeatherSize == other.clockWeatherSize &&
+            clockPattern == other.clockPattern && clockPatternAuthored == other.clockPatternAuthored &&
+            clockWeather == other.clockWeather &&
             clockWeatherStyle == other.clockWeatherStyle && clockStyle == other.clockStyle &&
             clockTopOffsetX == other.clockTopOffsetX && clockBottomOffsetX == other.clockBottomOffsetX &&
             clockLunarGap == other.clockLunarGap && clockRowGap == other.clockRowGap && clockSize == other.clockSize &&

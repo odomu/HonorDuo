@@ -19,8 +19,10 @@ import io.github.odomu.honorduo.hook.core.SystemUiHook
 import io.github.odomu.honorduo.hook.tracker.BarVisibility
 import io.github.odomu.honorduo.hook.tracker.ScreenStateTracker.addListener
 import io.github.odomu.honorduo.hook.tracker.ScreenStateTracker.isScreenOn
+import io.github.odomu.honorduo.model.ClockPattern
 import io.github.odomu.honorduo.model.ModuleConfig
 import io.github.odomu.honorduo.model.Prefs
+import io.github.odomu.honorduo.model.StatusAppearance
 import io.github.odomu.honorduo.model.StatusState
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -55,12 +57,23 @@ internal object ClockTicker {
 
     private var timeFormat: DateFormat? = null
 
-    private var dateFormat: DateFormat? = null
-
-    private var weekdayFormat: SimpleDateFormat? = null
     private var is24Hour = true
 
+    /** Rebuilt only when the system locale or 24-hour setting moves. */
+    private var secondsFormat: SimpleDateFormat? = null
+    private var secondsPattern = ""
+    private var secondsLocale: Locale? = null
+
     private val ZH_DAYS = arrayOf("日", "一", "二", "三", "四", "五", "六")
+
+    private val LUNAR_MONTHS = arrayOf(
+        "正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月",
+    )
+    private val LUNAR_DAYS = arrayOf(
+        "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
+        "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
+        "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十",
+    )
 
     // The date formats take their numerals and separators from the system locale, so they are
     // rebuilt when that locale changes rather than captured once: a static SimpleDateFormat
@@ -92,10 +105,6 @@ internal object ClockTicker {
         started = true
         val app = context.applicationContext ?: context
         timeFormat = AndroidDateFormat.getTimeFormat(app)
-        val locales = app.resources.configuration.locales
-        val locale = if (locales.size() > 0) locales[0] else Locale.getDefault()
-        dateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM, locale)
-        weekdayFormat = SimpleDateFormat("EEEE", locale)
         is24Hour = AndroidDateFormat.is24HourFormat(app)
         addListener { screenOn ->
             main.post {
@@ -147,14 +156,8 @@ internal object ClockTicker {
             val month = cal.get(ChineseCalendar.MONTH)
             val day = cal.get(ChineseCalendar.DAY_OF_MONTH)
             val isLeap = cal.get(ChineseCalendar.IS_LEAP_MONTH) == 1
-            val months = arrayOf("正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月")
-            val days = arrayOf(
-                "初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
-                "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
-                "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"
-            )
-            val m = if (month in months.indices) months[month] else "${month + 1}月"
-            val d = if (day in 1..30) days[day - 1] else "${day}日"
+            val m = if (month in LUNAR_MONTHS.indices) LUNAR_MONTHS[month] else "${month + 1}月"
+            val d = if (day in 1..30) LUNAR_DAYS[day - 1] else "${day}日"
             (if (isLeap) "闰" else "") + m + d
         } catch (_: Throwable) {
             ""
@@ -165,6 +168,11 @@ internal object ClockTicker {
      * `[time, date, weekday, lunar]` for the module's bar clock; an entry is empty when it was
      * not asked for. `lunar` defaults to false so callers that don't need it skip the
      * `ChineseCalendar` allocation entirely.
+     *
+     * A non-blank [pattern] takes the whole line: it is the user's own format, and the
+     * date, weekday and lunar rows are tokens inside it rather than separate pieces
+     * drawn beside it. The other three entries are then empty - there is nothing left
+     * for them to say, and the view lays out whatever it is given.
      */
     @JvmStatic
     fun barTexts(
@@ -173,13 +181,106 @@ internal object ClockTicker {
         dateFormatType: Int = Prefs.DEF_CLOCK_DATE_FORMAT,
         weekdayFormatType: Int = Prefs.DEF_CLOCK_WEEKDAY_FORMAT,
         lunar: Boolean = false,
+        pattern: String = "",
+        weather: String = "",
     ): Array<String> {
         val now = Calendar.getInstance().time
+        if (pattern.isNotBlank()) {
+            return arrayOf(formatPattern(now, pattern, weekdayFormatType, weather, styled = true), "", "", "")
+        }
         return arrayOf(
             format(now),
             if (date) formatDate(now, dateFormatType) else "",
             if (weekday) formatWeekday(now, weekdayFormatType) else "",
             if (lunar) formatLunar(now) else "",
+        )
+    }
+
+    // The clock's own text, kept until the tick or an input moves.
+    //
+    // The bar re-measures on every relayout and every config change, and each of those
+    // asks for this line; formatting there would rebuild a string that has not changed,
+    // through a formatter that would also have to be rebuilt. The bucket is the tick the
+    // caller schedules on - a second when seconds are drawn, otherwise a minute - so a
+    // re-measure inside the same tick costs a handful of comparisons and nothing else.
+    private var cachedTexts: Array<String>? = null
+    private var cachedBucket = Long.MIN_VALUE
+    private var cachedDate = false
+    private var cachedWeekday = false
+    private var cachedDateFormat = Int.MIN_VALUE
+    private var cachedWeekdayFormat = Int.MIN_VALUE
+    private var cachedClockSeconds = false
+    private var cachedPatternSeconds = false
+    private var cachedLunar = false
+    private var cachedPattern: String? = null
+    private var cachedWeather: String? = null
+
+    /** [barTexts] for one appearance, re-formatted only when the tick or an input moved. */
+    @JvmStatic
+    fun barTextsFor(a: StatusAppearance, weather: String): Array<String> {
+        val pattern = if (a.clockPatternDraws) a.clockPatternText else ""
+        val period = if (a.clockSeconds || a.clockPatternHasSeconds) 1_000L else 60_000L
+        val bucket = System.currentTimeMillis() / period
+        val cached = cachedTexts
+        if (cached != null && bucket == cachedBucket &&
+            a.clockDate == cachedDate && a.clockWeekday == cachedWeekday &&
+            a.clockDateFormat == cachedDateFormat && a.clockWeekdayFormat == cachedWeekdayFormat &&
+            a.clockSeconds == cachedClockSeconds &&
+            a.clockPatternHasSeconds == cachedPatternSeconds &&
+            a.clockLunar == cachedLunar && pattern == cachedPattern && weather == cachedWeather
+        ) {
+            return cached
+        }
+        val texts = barTexts(
+            a.clockDate, a.clockWeekday, a.clockDateFormat, a.clockWeekdayFormat, a.clockLunar,
+            pattern = pattern,
+            weather = weather,
+        )
+        cachedTexts = texts
+        cachedBucket = bucket
+        cachedDate = a.clockDate
+        cachedWeekday = a.clockWeekday
+        cachedDateFormat = a.clockDateFormat
+        cachedWeekdayFormat = a.clockWeekdayFormat
+        cachedClockSeconds = a.clockSeconds
+        cachedPatternSeconds = a.clockPatternHasSeconds
+        cachedLunar = a.clockLunar
+        cachedPattern = pattern
+        cachedWeather = weather
+        return texts
+    }
+
+    /**
+     * One line of clock text from the user's own pattern.
+     *
+     * The lunar date and weekday are read here only when the pattern carries their
+     * tokens: they are conversions this file already owns, and the weekday's wording
+     * comes from the pattern's `E` run (a single `E` follows the weekday format
+     * setting, while `EE` 星期x, `EEE` Thu and `EEEE` Thursday spell their formats
+     * explicitly and let the row read the choice back).
+     */
+    fun formatPattern(
+        now: Date,
+        pattern: String,
+        weekdayFormatType: Int,
+        weather: String,
+        styled: Boolean = false,
+    ): String {
+        val text = ClockPattern.effective(pattern)
+        val wantsWeekday = ClockPattern.has(text, ClockPattern.Piece.WEEKDAY)
+        val wantsLunar = ClockPattern.has(text, ClockPattern.Piece.LUNAR)
+        return ClockPattern.format(
+            now,
+            text,
+            if (wantsWeekday) formatWeekday(now, weekdayFormatType) else "",
+            if (wantsLunar) formatLunar(now) else "",
+            weather,
+            weekdayAt = if (wantsWeekday) {
+                { run -> formatWeekday(now, ClockPattern.weekdayFormatForRun(run)) }
+            } else {
+                null
+            },
+            styled = styled,
         )
     }
 
@@ -235,7 +336,15 @@ internal object ClockTicker {
         // format is "the time without seconds", and there is no portable way to ask it
         // for one more field. The 24-hour choice is still the system's.
         val pattern = if (is24Hour) "HH:mm:ss" else "h:mm:ss"
-        return SimpleDateFormat(pattern, Locale.getDefault()).format(now)
+        val locale = Locale.getDefault()
+        var fmt = secondsFormat
+        if (fmt == null || pattern != secondsPattern || locale != secondsLocale) {
+            fmt = SimpleDateFormat(pattern, locale)
+            secondsFormat = fmt
+            secondsPattern = pattern
+            secondsLocale = locale
+        }
+        return synchronized(fmt) { fmt.format(now) }
     }
 
     /** Milliseconds from now to the top of the next minute. */
@@ -265,7 +374,4 @@ internal object ClockTicker {
     /** The longest a tick may be late before the boundary is recomputed. */
     private const val MAX_LATENESS_MS = 60_000L
     private const val MINUTE_MS = 60_000L
-
-    /** The date line's size, relative to the time's, in the module's bar clock. */
-    internal const val BAR_DATE_SCALE = 0.74f
 }

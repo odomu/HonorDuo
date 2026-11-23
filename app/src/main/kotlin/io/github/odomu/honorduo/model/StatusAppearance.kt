@@ -219,6 +219,59 @@ class StatusAppearance(c: ModuleSettings) {
     @JvmField val clockLunar: Boolean = enabled && c.clockLunar
     @JvmField val clockDateFormat: Int = c.clockDateFormat
     @JvmField val clockWeekdayFormat: Int = c.clockWeekdayFormat
+    @JvmField val clockDateSize: Int = c.clockDateSize
+    @JvmField val clockWeekdaySize: Int = c.clockWeekdaySize
+    @JvmField val clockWeatherSize: Int = c.clockWeatherSize
+
+    /**
+     * The clock's text comes from [clockPattern] instead of the date/weekday/lunar rows.
+     *
+     * A single switch, not a fifth date format: the pattern writes the whole line, so
+     * every one of those rows is either inside the pattern or out of the drawing.
+     */
+    @JvmField val clockPatternOn: Boolean = enabled && c.clockPatternOn
+
+    /**
+     * Whether the string is the user's own layout rather than a rendering of switches.
+     *
+     * A derived pattern is kept for the editor and for turning the mode off, but the
+     * bar keeps drawing the built-in rows: that is what makes switching the feature on
+     * and off visually identical until the user actually writes a format.
+     */
+    @JvmField val clockPatternAuthored: Boolean = enabled && c.clockPatternAuthored
+
+    /** The pattern renderer is in use only for an authored string. */
+    @JvmField val clockPatternDraws: Boolean = clockPatternOn && clockPatternAuthored
+
+    /** The pattern string itself; blank means the shipped default. */
+    @JvmField val clockPattern: String = c.clockPattern
+
+    /**
+     * The pattern in force, with a blank field read as the shipped example.
+     *
+     * Resolved once here rather than at every use: [BarClockManager] asks for it on
+     * every measure pass of the native clock, and a text that only changes when the
+     * settings do has no business being trimmed and re-scanned that often.
+     */
+    @JvmField val clockPatternText: String = ClockPattern.effective(c.clockPattern)
+
+    /**
+     * Whether the pattern asks for the weather, i.e. carries the `W` token.
+     *
+     * Asked of the pattern rather than of [clockWeather] because in this mode the switch
+     * is not what puts the weather on screen - the token is. The fetch guard reads this
+     * too, or a pattern asking for weather would show nothing to fetch it.
+     */
+    @JvmField val clockPatternWantsWeather: Boolean =
+        clockPatternDraws && ClockPattern.has(clockPatternText, ClockPattern.Piece.WEATHER)
+
+    /**
+     * Whether the pattern carries a seconds field, which is what makes the clock tick
+     * once a second instead of once a minute.
+     */
+    @JvmField val clockPatternHasSeconds: Boolean =
+        clockPatternDraws && ClockPattern.has(clockPatternText, ClockPattern.Piece.SECONDS)
+
     @JvmField val clockWeekdayColorOnDark: Int = c.clockWeekdayColorOnDark
     @JvmField val clockWeekdayColorOnLight: Int = c.clockWeekdayColorOnLight
     @JvmField val clockDateColorOnDark: Int = c.clockDateColorOnDark
@@ -646,11 +699,10 @@ class StatusAppearance(c: ModuleSettings) {
      * Seconds and the date line are both written by the module; with neither on there
      * is nothing to add and the native clock is left alone.
      */
-    fun drawsBarClock(): Boolean = enabled && (clockSeconds || clockDate || clockWeekday ||
+    fun drawsBarClock(): Boolean = enabled && (clockPatternOn || clockSeconds || clockDate || clockWeekday ||
         clockLunar || clockTopOffsetX != Prefs.DEF_CLOCK_TOP_OFFSET_X ||
         clockBottomOffsetX != Prefs.DEF_CLOCK_BOTTOM_OFFSET_X ||
         clockLunarGap != Prefs.DEF_CLOCK_LUNAR_GAP ||
-        clockRowGap != Prefs.DEF_CLOCK_ROW_GAP ||
         clockSize != Prefs.DEF_CLOCK_SIZE || clockWeight != Prefs.DEF_CLOCK_WEIGHT ||
         clockWeekdayColorOnDark != 0 || clockWeekdayColorOnLight != 0 ||
         clockDateColorOnDark != 0 || clockDateColorOnLight != 0 ||

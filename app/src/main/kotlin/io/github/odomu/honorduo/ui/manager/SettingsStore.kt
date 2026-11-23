@@ -18,6 +18,7 @@ import android.util.Log
 import androidx.core.content.edit
 import io.github.libxposed.service.XposedService
 import io.github.odomu.honorduo.HonorDuoApp
+import io.github.odomu.honorduo.model.ClockPattern
 import io.github.odomu.honorduo.model.ModuleSettings
 import io.github.odomu.honorduo.model.Prefs
 import io.github.odomu.honorduo.ui.render.IconZones
@@ -49,6 +50,28 @@ class SettingsStore(val context: Context) {
 
     private fun preferences() =
         appContext.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
+
+    init {
+        // A derived pattern is a rendering of the switches. A build that changed the
+        // seeded order or date shape can leave one behind that no longer matches the
+        // built-in rows; rebuilding on load makes the first app open repair it instead
+        // of waiting for the next switch toggle.
+        reconcileDerivedPattern()
+    }
+
+    /** Re-seeds a pattern the user has not authored; leaves an authored one alone. */
+    private fun reconcileDerivedPattern() {
+        if (!clockPatternInForce()) return
+        if (patternIsAuthored()) {
+            // A pre-flag install with a non-default string was authored. Persist the
+            // flag so the hooked snapshot keeps using the pattern renderer.
+            if (!preferences().contains(Prefs.KEY_CLOCK_PATTERN_CUSTOM)) {
+                writePattern(currentClockPattern(), authored = true)
+            }
+            return
+        }
+        seedClockPatternFromSwitches()
+    }
 
     /** The current values, as the preview should render them. */
     fun read(): ModuleSettings = ModuleSettings.from(preferences(), density)
@@ -350,25 +373,91 @@ class SettingsStore(val context: Context) {
     /** Keep the power readout while unplugged - see [Prefs.KEY_PERF_RUNNING]. */
     fun setPerfRunning(value: Boolean) = writeBoolean(Prefs.KEY_PERF_RUNNING, value)
     /** Seconds in the drawn time - see [Prefs.KEY_CLOCK_SECONDS]. */
-    fun setClockSeconds(value: Boolean) = writeBoolean(Prefs.KEY_CLOCK_SECONDS, value)
-    /** Date line above the drawn time - see [Prefs.KEY_CLOCK_DATE]. */
-    fun setClockDate(value: Boolean) = writeBoolean(Prefs.KEY_CLOCK_DATE, value)
+    fun setClockSeconds(value: Boolean) =
+        writeClockSwitch(ClockPattern.Piece.SECONDS, Prefs.KEY_CLOCK_SECONDS, value)
+    /**
+     * Date line above the drawn time - see [Prefs.KEY_CLOCK_DATE].
+     *
+     * Switching it on inserts the stored date format's spelling, not a generic
+     * `yyyy-MM-dd`: the quick-set row below it has to keep agreeing with the token the
+     * switch just appended.
+     */
+    fun setClockDate(value: Boolean) {
+        writeClockSwitch(ClockPattern.Piece.DATE, Prefs.KEY_CLOCK_DATE, value)
+    }
     /** Weekday beside the date - see [Prefs.KEY_CLOCK_WEEKDAY]. */
-    fun setClockWeekday(value: Boolean) = writeBoolean(Prefs.KEY_CLOCK_WEEKDAY, value)
+    fun setClockWeekday(value: Boolean) =
+        writeClockSwitch(ClockPattern.Piece.WEEKDAY, Prefs.KEY_CLOCK_WEEKDAY, value)
     fun setClockTopOffsetX(value: Int) = writeInt(Prefs.KEY_CLOCK_TOP_OFFSET_X, value)
     fun setClockBottomOffsetX(value: Int) = writeInt(Prefs.KEY_CLOCK_BOTTOM_OFFSET_X, value)
     fun setClockLunarGap(value: Int) = writeInt(Prefs.KEY_CLOCK_LUNAR_GAP, value)
     fun setClockRowGap(value: Int) = writeInt(Prefs.KEY_CLOCK_ROW_GAP, value)
-    fun setClockLunar(value: Boolean) = writeBoolean(Prefs.KEY_CLOCK_LUNAR, value)
-    fun setClockDateFormat(value: Int) = writeInt(Prefs.KEY_CLOCK_DATE_FORMAT, value)
-    fun setClockWeekdayFormat(value: Int) = writeInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, value)
+    fun setClockLunar(value: Boolean) =
+        writeClockSwitch(ClockPattern.Piece.LUNAR, Prefs.KEY_CLOCK_LUNAR, value)
+    /**
+     * The date's shape, and the same shape written back into the pattern.
+     *
+     * Under a pattern the string is what the clock reads, so storing only the index
+     * would leave the row and the clock saying different things - the reason this row
+     * was hidden before. It stays visible and edits both views at once instead.
+     */
+    fun setClockDateFormat(value: Int) {
+        writeInt(Prefs.KEY_CLOCK_DATE_FORMAT, value)
+        applyDateFormatToPattern()
+    }
+    fun setClockWeekdayFormat(value: Int) {
+        writeInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, value)
+        applyWeekdayFormatToPattern()
+    }
+    fun setClockDateSize(value: Int) = writeInt(Prefs.KEY_CLOCK_DATE_SIZE, value)
+    fun setClockWeekdaySize(value: Int) = writeInt(Prefs.KEY_CLOCK_WEEKDAY_SIZE, value)
+    fun setClockWeatherSize(value: Int) = writeInt(Prefs.KEY_CLOCK_WEATHER_SIZE, value)
+    /** The clock's own format string is in force - see [Prefs.KEY_CLOCK_PATTERN_ON]. */
+    fun setClockPatternOn(value: Boolean) {
+        val wasOn = clockPatternInForce()
+        writeBoolean(Prefs.KEY_CLOCK_PATTERN_ON, value)
+        if (value == wasOn) return
+        if (!value) {
+            // Leaving the pattern: the switches have to describe the line it was just
+            // showing, or the clock would change on the way out. They are kept in step
+            // while it is off too, so this is normally a no-op.
+            adoptClockPattern()
+            return
+        }
+        // Switching it on must not change the clock. If the user has never authored a
+        // pattern, the switches are what the clock has been showing, so they are what
+        // the string gets seeded with; an authored pattern is the saved configuration
+        // and the switches adopt it instead.
+        if (!patternIsAuthored()) seedClockPatternFromSwitches()
+        adoptClockPattern()
+    }
+
+    /** The pattern itself - see [Prefs.KEY_CLOCK_PATTERN]. */
+    fun setClockPattern(value: String) {
+        val pattern = value.take(Prefs.MAX_CLOCK_PATTERN_LENGTH)
+        // Opening the dialog and confirming without typing must not turn a derived
+        // pattern into a custom layout: the string did not change, so the renderer
+        // must not either.
+        if (pattern == currentClockPattern()) return
+        writePattern(pattern, authored = true)
+        if (clockPatternInForce()) adoptClockPattern(pattern)
+    }
+
     fun setColorClockWeekdayOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_DARK, value)
     fun setColorClockWeekdayOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT, value)
     fun setColorClockDateOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_CLOCK_DATE_ON_DARK, value)
     fun setColorClockDateOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_CLOCK_DATE_ON_LIGHT, value)
     fun setColorClockLunarOnDark(value: Int) = writeInt(Prefs.KEY_COLOR_CLOCK_LUNAR_ON_DARK, value)
     fun setColorClockLunarOnLight(value: Int) = writeInt(Prefs.KEY_COLOR_CLOCK_LUNAR_ON_LIGHT, value)
-    fun setClockWeather(value: Boolean) = writeBoolean(Prefs.KEY_CLOCK_WEATHER, value)
+    /**
+     * The weather reading, and its `W` token under a pattern.
+     *
+     * The row shows the token, not this boolean, while the pattern is in force; writing
+     * only the boolean left the switch unable to change what it displays - it toggled
+     * to the same state on every press.
+     */
+    fun setClockWeather(value: Boolean) =
+        writeClockSwitch(ClockPattern.Piece.WEATHER, Prefs.KEY_CLOCK_WEATHER, value)
     fun setClockWeatherStyle(value: Int) = writeInt(Prefs.KEY_CLOCK_WEATHER_STYLE, value)
     fun setClockStyle(value: Int) = writeInt(Prefs.KEY_CLOCK_STYLE, value)
     fun setShadeHidePower(value: Boolean) = writeBoolean(Prefs.KEY_SHADE_HIDE_POWER, value)
@@ -728,6 +817,12 @@ class SettingsStore(val context: Context) {
             prefs.putBoolean(Prefs.KEY_CLOCK_LUNAR, snapshot.clockLunar)
             prefs.putInt(Prefs.KEY_CLOCK_DATE_FORMAT, snapshot.clockDateFormat)
             prefs.putInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, snapshot.clockWeekdayFormat)
+            prefs.putInt(Prefs.KEY_CLOCK_DATE_SIZE, snapshot.clockDateSize)
+            prefs.putInt(Prefs.KEY_CLOCK_WEEKDAY_SIZE, snapshot.clockWeekdaySize)
+            prefs.putInt(Prefs.KEY_CLOCK_WEATHER_SIZE, snapshot.clockWeatherSize)
+            prefs.putBoolean(Prefs.KEY_CLOCK_PATTERN_ON, snapshot.clockPatternOn)
+            prefs.putString(Prefs.KEY_CLOCK_PATTERN, snapshot.clockPattern)
+            prefs.putBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, snapshot.clockPatternAuthored)
             prefs.putInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_DARK, snapshot.clockWeekdayColorOnDark)
             prefs.putInt(Prefs.KEY_COLOR_CLOCK_WEEKDAY_ON_LIGHT, snapshot.clockWeekdayColorOnLight)
             prefs.putInt(Prefs.KEY_COLOR_CLOCK_DATE_ON_DARK, snapshot.clockDateColorOnDark)
@@ -838,6 +933,190 @@ class SettingsStore(val context: Context) {
         notifyModule()
     }
 
+    /**
+     * One content switch of the clock, and the pattern token behind it.
+     *
+     * The switch and the format are one value seen twice: with the pattern in force the
+     * switch edits the string, and with it off the switch is what the clock reads.
+     * Writing only the boolean would leave the format saying the opposite, so the next
+     * edit of either would silently undo the other.
+     */
+    private fun writeClockSwitch(piece: ClockPattern.Piece, key: String, value: Boolean) {
+        writeBoolean(key, value)
+        // A pattern the user has not authored is a rendering of the switches, not an
+        // independent layout: rebuild it whole so order, date shape and weather
+        // placement stay exactly what the built-in rows show. An authored pattern keeps
+        // its layout and only gains or loses the token.
+        if (!patternIsAuthored()) {
+            seedClockPatternFromSwitches()
+            return
+        }
+        val current = currentClockPattern()
+        var next = ClockPattern.withPiece(current, piece, value)
+        // A just-added weekday run has to spell the stored weekday format, or the row
+        // and the string would disagree the moment the switch comes back on.
+        if (piece == ClockPattern.Piece.WEEKDAY && value) {
+            val format = preferences().getInt(
+                Prefs.KEY_CLOCK_WEEKDAY_FORMAT,
+                Prefs.DEF_CLOCK_WEEKDAY_FORMAT,
+            )
+            next = ClockPattern.withWeekdayFormat(next, format)
+        }
+        // A just-added date has to carry the stored preset rather than the generic
+        // `yyyy-MM-dd`, so the quick-set row and the token never disagree.
+        if (piece == ClockPattern.Piece.DATE && value) {
+            val format = preferences().getInt(
+                Prefs.KEY_CLOCK_DATE_FORMAT,
+                Prefs.DEF_CLOCK_DATE_FORMAT,
+            )
+            next = ClockPattern.withDateFormat(next, format)
+        }
+        if (next != current) writePattern(next, authored = true)
+    }
+
+    /** Whether the pattern, rather than the rows, is what the clock draws. */
+    private fun clockPatternInForce(): Boolean =
+        preferences().getBoolean(Prefs.KEY_CLOCK_PATTERN_ON, Prefs.DEF_CLOCK_PATTERN_ON)
+
+    /**
+     * Rewrites the pattern's date expression to the stored date format.
+     *
+     * The quick-set row stores an index and the pattern stores a spelling; one write
+     * has to reach both or the row keeps offering a format the clock does not draw.
+     * Called after the index is already stored, so it reads the new choice.
+     */
+    private fun applyDateFormatToPattern() {
+        if (!patternIsAuthored()) {
+            seedClockPatternFromSwitches()
+            return
+        }
+        val current = currentClockPattern()
+        val format = preferences().getInt(
+            Prefs.KEY_CLOCK_DATE_FORMAT,
+            Prefs.DEF_CLOCK_DATE_FORMAT,
+        )
+        val next = ClockPattern.withDateFormat(current, format)
+        if (next != current) writePattern(next, authored = true)
+    }
+
+    /**
+     * Rewrites every weekday run to the stored weekday format's length.
+     *
+     * The row stores an index and the pattern stores `E`/`EE`/`EEE`/`EEEE`; both have
+     * to move or the dropdown and the printed weekday disagree.
+     */
+    private fun applyWeekdayFormatToPattern() {
+        if (!patternIsAuthored()) {
+            seedClockPatternFromSwitches()
+            return
+        }
+        val current = currentClockPattern()
+        val format = preferences().getInt(
+            Prefs.KEY_CLOCK_WEEKDAY_FORMAT,
+            Prefs.DEF_CLOCK_WEEKDAY_FORMAT,
+        )
+        val next = ClockPattern.withWeekdayFormat(current, format)
+        if (next != current) writePattern(next, authored = true)
+    }
+
+    private fun currentClockPattern(): String =
+        preferences().getString(Prefs.KEY_CLOCK_PATTERN, Prefs.DEF_CLOCK_PATTERN)
+            ?: Prefs.DEF_CLOCK_PATTERN
+
+    /**
+     * Whether the user has authored the pattern rather than let it be derived.
+     *
+     * The flag is the real answer. The fallback covers installs from before the flag
+     * existed: a string that differs from the shipped example can only have been typed
+     * by the user, so it is treated as authored rather than overwritten by the switches.
+     */
+    private fun patternIsAuthored(): Boolean {
+        val prefs = preferences()
+        if (prefs.contains(Prefs.KEY_CLOCK_PATTERN_CUSTOM)) {
+            return prefs.getBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, false)
+        }
+        // No flag yet (an install from before it existed): a string that differs from
+        // the shipped example can only have been typed by the user, so treat it as
+        // authored rather than overwrite it with the switches.
+        return currentClockPattern() != Prefs.DEF_CLOCK_PATTERN
+    }
+
+    /**
+     * Writes the pattern that spells what the content switches currently show.
+     *
+     * The moment before the pattern is switched on, the switches are the clock; seeding
+     * them into the string is what keeps that first toggle from changing the line.
+     */
+    private fun seedClockPatternFromSwitches() {
+        val prefs = preferences()
+        val pattern = ClockPattern.fromSwitches(
+            date = prefs.getBoolean(Prefs.KEY_CLOCK_DATE, Prefs.DEF_CLOCK_DATE),
+            weekday = prefs.getBoolean(Prefs.KEY_CLOCK_WEEKDAY, Prefs.DEF_CLOCK_WEEKDAY),
+            lunar = prefs.getBoolean(Prefs.KEY_CLOCK_LUNAR, Prefs.DEF_CLOCK_LUNAR),
+            weather = prefs.getBoolean(Prefs.KEY_CLOCK_WEATHER, Prefs.DEF_CLOCK_WEATHER),
+            seconds = prefs.getBoolean(Prefs.KEY_CLOCK_SECONDS, Prefs.DEF_CLOCK_SECONDS),
+            dateFormatType = prefs.getInt(
+                Prefs.KEY_CLOCK_DATE_FORMAT,
+                Prefs.DEF_CLOCK_DATE_FORMAT,
+            ),
+            weekdayFormatType = prefs.getInt(
+                Prefs.KEY_CLOCK_WEEKDAY_FORMAT,
+                Prefs.DEF_CLOCK_WEEKDAY_FORMAT,
+            ),
+        )
+        // Record that this string is derived, not authored, in the same write: the
+        // hooked side uses the flag to decide whether to draw the pattern layout or the
+        // built-in rows.
+        writePattern(pattern, authored = false)
+    }
+
+    /**
+     * Writes the content switches from [pattern] - the format, read back as switches.
+     *
+     * One edit, one push, one broadcast: seven separate writes would send seven snapshots
+     * for a single keystroke, and the hooked process would rebuild its appearance seven
+     * times over for one line of text. The date format joins them only when the
+     * pattern's spelling is exactly one of the presets; a custom spelling leaves the
+     * quick-set index as it was rather than pretending to be the nearest preset. The
+     * weekday format always has an exact answer because the `E` run length is the
+     * format.
+     */
+    private fun adoptClockPattern(pattern: String = currentClockPattern()) {
+        val date = ClockPattern.has(pattern, ClockPattern.Piece.DATE)
+        val weekday = ClockPattern.has(pattern, ClockPattern.Piece.WEEKDAY)
+        val lunar = ClockPattern.has(pattern, ClockPattern.Piece.LUNAR)
+        val weather = ClockPattern.has(pattern, ClockPattern.Piece.WEATHER)
+        val seconds = ClockPattern.has(pattern, ClockPattern.Piece.SECONDS)
+        val dateFormat = ClockPattern.dateFormatOf(pattern)
+        val weekdayFormat = ClockPattern.weekdayFormatOf(pattern)
+        val prefs = preferences()
+        val unchanged = prefs.getBoolean(Prefs.KEY_CLOCK_DATE, Prefs.DEF_CLOCK_DATE) == date &&
+            prefs.getBoolean(Prefs.KEY_CLOCK_WEEKDAY, Prefs.DEF_CLOCK_WEEKDAY) == weekday &&
+            prefs.getBoolean(Prefs.KEY_CLOCK_LUNAR, Prefs.DEF_CLOCK_LUNAR) == lunar &&
+            prefs.getBoolean(Prefs.KEY_CLOCK_WEATHER, Prefs.DEF_CLOCK_WEATHER) == weather &&
+            prefs.getBoolean(Prefs.KEY_CLOCK_SECONDS, Prefs.DEF_CLOCK_SECONDS) == seconds &&
+            (dateFormat == null ||
+                prefs.getInt(Prefs.KEY_CLOCK_DATE_FORMAT, Prefs.DEF_CLOCK_DATE_FORMAT) == dateFormat) &&
+            (weekdayFormat == null ||
+                prefs.getInt(
+                    Prefs.KEY_CLOCK_WEEKDAY_FORMAT,
+                    Prefs.DEF_CLOCK_WEEKDAY_FORMAT,
+                ) == weekdayFormat)
+        if (unchanged) return
+        fun SharedPreferences.Editor.putSwitches() {
+            putBoolean(Prefs.KEY_CLOCK_DATE, date)
+            putBoolean(Prefs.KEY_CLOCK_WEEKDAY, weekday)
+            putBoolean(Prefs.KEY_CLOCK_LUNAR, lunar)
+            putBoolean(Prefs.KEY_CLOCK_WEATHER, weather)
+            putBoolean(Prefs.KEY_CLOCK_SECONDS, seconds)
+            if (dateFormat != null) putInt(Prefs.KEY_CLOCK_DATE_FORMAT, dateFormat)
+            if (weekdayFormat != null) putInt(Prefs.KEY_CLOCK_WEEKDAY_FORMAT, weekdayFormat)
+        }
+        prefs.edit(commit = true) { putSwitches() }
+        push { it.putSwitches() }
+        notifyModule()
+    }
+
     private fun writeBoolean(key: String, value: Boolean) {
         val prefs = preferences()
         if (prefs.contains(key) && prefs.getBoolean(key, false) == value) return
@@ -859,6 +1138,30 @@ class SettingsStore(val context: Context) {
         if (prefs.contains(key) && prefs.getString(key, null) == value) return
         prefs.edit { putString(key, value) }
         push { it.putString(key, value) }
+        notifyModule()
+    }
+
+    /**
+     * Writes the pattern and its authored flag as one settings change.
+     *
+     * They describe one piece of state: a string with the wrong flag would make the
+     * hooked process choose the other renderer for a frame. Writing both in one edit
+     * also keeps a switch/seed edit to one push and one broadcast.
+     */
+    private fun writePattern(pattern: String, authored: Boolean) {
+        val prefs = preferences()
+        val samePattern = prefs.getString(Prefs.KEY_CLOCK_PATTERN, null) == pattern
+        val sameAuthored = prefs.contains(Prefs.KEY_CLOCK_PATTERN_CUSTOM) &&
+            prefs.getBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, false) == authored
+        if (samePattern && sameAuthored) return
+        prefs.edit {
+            putString(Prefs.KEY_CLOCK_PATTERN, pattern)
+            putBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, authored)
+        }
+        push {
+            it.putString(Prefs.KEY_CLOCK_PATTERN, pattern)
+            it.putBoolean(Prefs.KEY_CLOCK_PATTERN_CUSTOM, authored)
+        }
         notifyModule()
     }
 
