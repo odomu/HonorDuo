@@ -28,8 +28,8 @@ android {
         minSdk = 29
         //noinspection TargetSdkVersionUpdate
         targetSdk = 37
-        versionCode = tagVersionCode ?: 10009
-        versionName = tagVersionName ?: "1.0.9"
+        versionCode = tagVersionCode ?: 10100
+        versionName = tagVersionName ?: "1.1.0"
 
         buildConfigField("String", "REPO_SLUG", "\"$repoSlug\"")
     }
@@ -113,7 +113,7 @@ dependencies {
     // Provided by the Xposed framework at runtime, never bundled.
     compileOnly("io.github.libxposed:api:102.0.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     // Needed by the settings app to talk to the framework service.
     implementation("io.github.libxposed:service:102.0.0")
     // LSPosed official tool library for high-performance hidden API access and reflection.
@@ -126,7 +126,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // @Serializable on the nav routes. miuix-nav only exposes it as a runtime
     // dependency, so the annotation and the inlined serializer() lookup need it
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // Backdrop and squircle shapes. These are NOT Miuix: they are kyant0's libraries, and
     // they are what gives the frosted-glass surfaces their moving, layered look -
