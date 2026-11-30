@@ -454,7 +454,16 @@ internal object StatusBarIconManager {
         synchronized(HIDDEN) {
             for (entry in HIDDEN) {
                 val view = entry.view.get() ?: continue
-                if (view.visibility != entry.previous) view.visibility = entry.previous
+                // The stored visibility is from before the module hid the view. If Wi-Fi
+                // has been switched off since, that value is stale: restoring VISIBLE
+                // paints a Wi-Fi icon the host would not have drawn, and the icon stays
+                // there after the master switch is turned off. Mirror release().
+                val target = if (view.id == wifiId && !WifiPresence.isConnected) {
+                    View.GONE
+                } else {
+                    entry.previous
+                }
+                if (view.visibility != target) view.visibility = target
             }
             HIDDEN.clear()
         }
