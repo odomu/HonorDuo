@@ -44,21 +44,28 @@ class RenderDumpTest {
         val type: String = "5G",
         val width: Int = 360,
         val height: Int = 180,
+        val service: BooleanArray = booleanArrayOf(true, true),
     )
 
-    private fun scene(name: String, style: Int, block: ModuleSettings.() -> Unit): Scene =
+    private fun scene(
+        name: String, style: Int, service: BooleanArray = booleanArrayOf(true, true),
+        block: ModuleSettings.() -> Unit,
+    ): Scene =
         Scene(name, ModuleSettings().apply {
             enabled = true
             mergeIcons = true
             showValue = true
             trioStyle = style
             block()
-        })
+        }, service = service)
 
     private fun render(scene: Scene) {
         val bitmap = Bitmap.createBitmap(scene.width, scene.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(0xFFFFFFFF.toInt())
+        StatusState.sSlotLevels = scene.slots ?: intArrayOf(3, 4)
+        StatusState.sSlotInService = scene.service
+        StatusState.sDataSlot = 0
         IconRenderer.drawInto(
             canvas, scene.width, scene.height, scene.level, false, false, false, false,
             scene.wifiLevel, scene.mobileLevel, scene.slots, scene.type,
@@ -135,6 +142,30 @@ class RenderDumpTest {
                     ringZones[IconZones.Zone.CENTRE.ordinal] =
                         intArrayOf(Prefs.PART_TYPE, Prefs.PART_VALUE)
                 },
+            ),
+            scene("ring-noservice", Prefs.STYLE_RING, booleanArrayOf(false, true)) {
+                dualSim = true
+                showSim1 = true
+                showSim2 = true
+                ringStackStyle = Prefs.RING_STACK_ARC
+                ringZones[IconZones.Zone.BOTTOM.ordinal] =
+                    intArrayOf(Prefs.PART_SIM_1, Prefs.PART_SIM_2)
+                ringZones[IconZones.Zone.CENTRE.ordinal] =
+                    intArrayOf(Prefs.PART_TYPE, Prefs.PART_VALUE)
+            },
+            Scene(
+                "capsule-noservice", ModuleSettings().apply {
+                    enabled = true
+                    mergeIcons = true
+                    showValue = true
+                    dualSim = true
+                    showSim1 = true
+                    showSim2 = true
+                    trioStyle = Prefs.STYLE_CAPSULE
+                    ringZones[IconZones.Zone.TOP.ordinal] =
+                        intArrayOf(Prefs.PART_SIM_1, Prefs.PART_SIM_2)
+                },
+                service = booleanArrayOf(false, true),
             ),
             Scene(
                 "rect", ModuleSettings().apply {

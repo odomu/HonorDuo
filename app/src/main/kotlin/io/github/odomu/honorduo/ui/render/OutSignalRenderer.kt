@@ -1099,6 +1099,7 @@ internal object OutSignalRenderer {
         c: Canvas, width: Int, height: Int, bars: Int, dots: Int,
         fg: Int, a: StatusAppearance,
         type: String? = null, type2: String? = null,
+        cross: Boolean = false, cross2: Boolean = false,
     ): Boolean {
         if (bars < 0 || width <= 0 || height <= 0) {
             return false
@@ -1197,18 +1198,35 @@ internal object OutSignalRenderer {
         val dotR = dotD * scale / 2f
         val dotCy = baseline + (gap + dotD / 2f) * scale
         val inactive = withAlpha(fg, a.trackAlpha)
+        val rowCentreX = barsX + (pitch * (columns - 1) + barWDesign) * scale / 2f
+        // The cross takes the middle position(s); the outer marks stay, so a crossed
+        // row still reads as a signal row rather than as a blank slot.
         for (i in 0 until columns) {
             val left = barsX + i * pitch * scale
-            FILL.color = if (i < levelMapped(bars, columns)) fg else inactive
+            FILL.color = if (!cross && i < levelMapped(bars, columns)) fg else inactive
             OUT_BAR.set(
                 left, baseline - barHeights[i] * scale,
                 left + barW, baseline,
             )
-            c.drawRoundRect(OUT_BAR, radius, radius, FILL)
-            if (dotRow) {
-                FILL.color = if (i < levelMapped(dots, columns)) fg else inactive
-                c.drawCircle(left + radius, dotCy, dotR, FILL)
+            if (!(cross && SignalCross.replaces(i, columns))) {
+                c.drawRoundRect(OUT_BAR, radius, radius, FILL)
             }
+        }
+        if (dotRow) {
+            for (i in 0 until columns) {
+                val left = barsX + i * pitch * scale
+                FILL.color = if (!cross2 && i < levelMapped(dots, columns)) fg else inactive
+                if (!(cross2 && SignalCross.replaces(i, columns))) {
+                    c.drawCircle(left + radius, dotCy, dotR, FILL)
+                }
+            }
+        }
+        if (cross) {
+            SignalCross.draw(c, rowCentreX, baseline - barsH * scale / 2f, SignalCross.sizeFor(dotR), fg, FILL)
+        }
+        if (cross2) {
+            // The dot row sits on the reading's bottom edge; keep the stroke inside it.
+            SignalCross.draw(c, rowCentreX, dotCy, SignalCross.dotRowSizeFor(dotR), fg, FILL)
         }
         return true
     }

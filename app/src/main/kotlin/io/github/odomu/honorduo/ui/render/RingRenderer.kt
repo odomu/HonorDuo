@@ -262,6 +262,9 @@ internal object RingRenderer {
                         val l2 = if (isSim2First) sim1Level else sim2Level
                         val active1 = if (l1 < 0) 0 else levelMapped(l1, columns)
                         val active2 = if (l2 < 0) 0 else levelMapped(l2, columns)
+                        val firstSlot = if (isSim2First) 1 else 0
+                        val cross1 = SignalCross.noService(firstSlot)
+                        val cross2 = SignalCross.noService(1 - firstSlot)
 
                         val flat = a.ringStackStyle == Prefs.RING_STACK_FLAT &&
                             (z == IconZones.Zone.TOP.ordinal || z == IconZones.Zone.BOTTOM.ordinal)
@@ -284,10 +287,17 @@ internal object RingRenderer {
                             for (dot in 0 until columns) {
                                 val x = flatX(dot, columns, a.outBarPitchFactor())
                                 FILL.color = if (dot < active1) fg else inactive
-                                c.drawCircle(x, yOuter, dotR, FILL)
+                                if (!(cross1 && SignalCross.replaces(dot, columns))) {
+                                    c.drawCircle(x, yOuter, dotR, FILL)
+                                }
                                 FILL.color = if (dot < active2) fg else inactive
-                                c.drawCircle(x, yInner, dotR, FILL)
+                                if (!(cross2 && SignalCross.replaces(dot, columns))) {
+                                    c.drawCircle(x, yInner, dotR, FILL)
+                                }
                             }
+                            val crossSize = SignalCross.sizeFor(dotR)
+                            if (cross1) SignalCross.draw(c, 0f, yOuter, crossSize, fg, FILL)
+                            if (cross2) SignalCross.draw(c, 0f, yInner, crossSize, fg, FILL)
                         } else {
                             // The rows straddle the band with a full row pitch between them;
                             // the pitch slider scales that gap, which is the only spacing an
@@ -299,8 +309,8 @@ internal object RingRenderer {
                             // arc, and wider gaps, on the outer row - which is what makes
                             // the two rows read as one fan rather than two parallel lines.
                             val halfSpanAngle = DUAL_SIGNAL_HALF_SPAN_RAD * a.outBarPitchFactor()
-                            drawArcRow(c, r1, columns, active1, dotR, halfSpanAngle, sign, cy, fg, inactive)
-                            drawArcRow(c, r2, columns, active2, dotR, halfSpanAngle, sign, cy, fg, inactive)
+                            drawArcRow(c, r1, columns, active1, dotR, halfSpanAngle, sign, cy, fg, inactive, cross1)
+                            drawArcRow(c, r2, columns, active2, dotR, halfSpanAngle, sign, cy, fg, inactive, cross2)
                         }
                     } else {
                         val rowLevel = when (part) {
@@ -309,6 +319,7 @@ internal object RingRenderer {
                             else -> dataLevel
                         }
                         val active = if (rowLevel < 0) 0 else levelMapped(rowLevel, columns)
+                        val cross = SignalCross.noService(part, StatusState.sDataSlot)
                         if (a.ringStackStyle == Prefs.RING_STACK_FLAT &&
                             (z == IconZones.Zone.TOP.ordinal || z == IconZones.Zone.BOTTOM.ordinal)
                         ) {
@@ -319,8 +330,11 @@ internal object RingRenderer {
                             for (dot in 0 until columns) {
                                 val x = flatX(dot, columns, a.outBarPitchFactor())
                                 FILL.color = if (dot < active) fg else inactive
-                                c.drawCircle(x, y, dotR, FILL)
+                                if (!(cross && SignalCross.replaces(dot, columns))) {
+                                    c.drawCircle(x, y, dotR, FILL)
+                                }
                             }
+                            if (cross) SignalCross.draw(c, 0f, y, SignalCross.sizeFor(dotR), fg, FILL)
                         } else {
                             val rho = IconGeometry.B_R
                             val openingRad = Math.toRadians(RingGeometry.GAP_WIDTH_DEG.toDouble()).toFloat()
@@ -331,7 +345,7 @@ internal object RingRenderer {
                             val span = DUAL_SIGNAL_HALF_SPAN_RAD * a.outBarPitchFactor()
                             drawArcRow(
                                 c, rho, columns, active, dotR, minOf(halfAngle, span),
-                                sign, cy, fg, inactive,
+                                sign, cy, fg, inactive, cross,
                             )
                         }
                     }
@@ -366,13 +380,22 @@ internal object RingRenderer {
                     else -> dataLevel
                 }
                 val active = if (rowLevel < 0) 0 else levelMapped(rowLevel, columns)
+                val cross = SignalCross.noService(part, StatusState.sDataSlot)
                 for (dot in 0 until columns) {
                     val t = (dot - halfDiv) / halfDiv
                     val angle = Math.toRadians(180.0).toFloat() + t * rowHalfAngle
                     val x = IconGeometry.B_CX + rho * cos(angle)
                     val y = IconGeometry.B_CY + rho * sin(angle)
                     FILL.color = if (dot < active) fg else inactive
-                    c.drawCircle(x, y, dotR, FILL)
+                    if (!(cross && SignalCross.replaces(dot, columns))) {
+                        c.drawCircle(x, y, dotR, FILL)
+                    }
+                }
+                if (cross) {
+                    SignalCross.draw(
+                        c, IconGeometry.B_CX - rho, IconGeometry.B_CY,
+                        SignalCross.sizeFor(dotR), fg, FILL,
+                    )
                 }
             }
             if (hasRightDots) {
@@ -383,13 +406,22 @@ internal object RingRenderer {
                     else -> dataLevel
                 }
                 val active = if (rowLevel < 0) 0 else levelMapped(rowLevel, columns)
+                val cross = SignalCross.noService(part, StatusState.sDataSlot)
                 for (dot in 0 until columns) {
                     val t = (dot - halfDiv) / halfDiv
                     val angle = t * rowHalfAngle
                     val x = IconGeometry.B_CX + rho * cos(angle)
                     val y = IconGeometry.B_CY + rho * sin(angle)
                     FILL.color = if (dot < active) fg else inactive
-                    c.drawCircle(x, y, dotR, FILL)
+                    if (!(cross && SignalCross.replaces(dot, columns))) {
+                        c.drawCircle(x, y, dotR, FILL)
+                    }
+                }
+                if (cross) {
+                    SignalCross.draw(
+                        c, IconGeometry.B_CX + rho, IconGeometry.B_CY,
+                        SignalCross.sizeFor(dotR), fg, FILL,
+                    )
                 }
             }
         }
@@ -441,6 +473,7 @@ internal object RingRenderer {
     private fun drawArcRow(
         c: Canvas, radius: Float, columns: Int, active: Int, dotR: Float,
         halfSpan: Float, sign: Float, cy: Float, fg: Int, inactive: Int,
+        cross: Boolean = false,
     ) {
         val halfDiv = (columns - 1) * 0.5f
         for (dot in 0 until columns) {
@@ -448,7 +481,13 @@ internal object RingRenderer {
             val x = radius * sin(angle)
             val y = (IconGeometry.B_CY + sign * radius * cos(angle)) - cy
             FILL.color = if (dot < active) fg else inactive
-            c.drawCircle(x, y, dotR, FILL)
+            if (!(cross && SignalCross.replaces(dot, columns))) {
+                c.drawCircle(x, y, dotR, FILL)
+            }
+        }
+        if (cross) {
+            val y = (IconGeometry.B_CY + sign * radius) - cy
+            SignalCross.draw(c, 0f, y, SignalCross.sizeFor(dotR), fg, FILL)
         }
     }
 

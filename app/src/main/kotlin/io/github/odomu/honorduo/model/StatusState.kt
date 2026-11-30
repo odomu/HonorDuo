@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.telephony.SubscriptionInfo
+import android.telephony.ServiceState
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
@@ -446,6 +447,11 @@ internal class StatusState(val host: View) {
         @JvmField
         var sSlotLevels = intArrayOf(-1, -1)
 
+        /** Whether each card is in service; drives the no-service cross. */
+        @Volatile
+        @JvmField
+        var sSlotInService = booleanArrayOf(true, true)
+
         /** The default-data SIM's slot, or -1 when unknown. */
         @Volatile
         @JvmField
@@ -784,6 +790,7 @@ internal class StatusState(val host: View) {
                 return
             }
             val levels = intArrayOf(-1, -1)
+            val service = sSlotInService.copyOf()
             var dataSlot = -1
             var enabled = sSlotEnabled
             var known = sSlotKnown
@@ -819,8 +826,11 @@ internal class StatusState(val host: View) {
                         // One read per card per poll: getSignalStrength() is a binder call
                         // into the phone process, and the level and the dBm both come out
                         // of the same answer.
-                        val ss = runCatching { tel.createForSubscriptionId(subId)?.signalStrength }.getOrNull()
+                        val card = tel.createForSubscriptionId(subId)
+                        val ss = runCatching { card?.signalStrength }.getOrNull()
                         levels[slot] = ss?.level?.takeIf { it in 0..4 } ?: -1
+                        val state = runCatching { card?.serviceState }.getOrNull()
+                        service[slot] = state == null || state.state == ServiceState.STATE_IN_SERVICE
                         // The radio decides the family; the ROM's per-slot table only
                         // fills in when the radio cannot answer. The table keeps an NSA
                         // override after 5G is switched off, which showed up as a bar
@@ -850,9 +860,11 @@ internal class StatusState(val host: View) {
             }
 
             val enabledChanged = known != sSlotKnown || !enabled.contentEquals(sSlotEnabled)
+            val serviceChanged = !service.contentEquals(sSlotInService)
             sSlotEnabled = enabled
             sSlotKnown = known
-            val changed = !sSlotLevels.contentEquals(levels) || sDataSlot != dataSlot || enabledChanged
+            sSlotInService = service
+            val changed = !sSlotLevels.contentEquals(levels) || sDataSlot != dataSlot || enabledChanged || serviceChanged
             sSlotLevels = levels
             sDataSlot = dataSlot
             if (changed && BarVisibility.shown) {

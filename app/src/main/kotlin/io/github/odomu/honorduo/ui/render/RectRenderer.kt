@@ -17,6 +17,7 @@ import android.graphics.RectF
 import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import io.github.odomu.honorduo.model.StatusAppearance
+import io.github.odomu.honorduo.model.StatusState
 import io.github.odomu.honorduo.ui.render.GlyphInk.FILL
 import io.github.odomu.honorduo.ui.render.GlyphInk.TEXT
 import io.github.odomu.honorduo.ui.render.GlyphInk.applyWeight
@@ -106,13 +107,24 @@ internal object RectRenderer {
         val inactive = withAlpha(fg, a.trackAlpha)
         val leftActive = if (left < 0) 0 else min(RectGeometry.RECT_DOT_ROWS, left)
         val rightActive = if (right < 0) 0 else min(RectGeometry.RECT_DOT_ROWS, right)
+        val leftCross = SignalCross.noService(if (dual) 0 else StatusState.sDataSlot)
+        val rightCross = dual && SignalCross.noService(1)
         for (i in 0 until RectGeometry.RECT_DOT_ROWS) {
             val y = RectGeometry.RECT_DOT_TOP + i * RectGeometry.RECT_DOT_STEP
             FILL.color = if (i < leftActive) fg else inactive
-            c.drawCircle(RectGeometry.RECT_DOT_LX, y, RectGeometry.RECT_DOT_R, FILL)
+            if (!(leftCross && SignalCross.replaces(i, RectGeometry.RECT_DOT_ROWS))) {
+                c.drawCircle(RectGeometry.RECT_DOT_LX, y, RectGeometry.RECT_DOT_R, FILL)
+            }
             FILL.color = if (i < rightActive) fg else inactive
-            c.drawCircle(RectGeometry.RECT_DOT_RX, y, RectGeometry.RECT_DOT_R, FILL)
+            if (!(rightCross && SignalCross.replaces(i, RectGeometry.RECT_DOT_ROWS))) {
+                c.drawCircle(RectGeometry.RECT_DOT_RX, y, RectGeometry.RECT_DOT_R, FILL)
+            }
         }
+        val crossY = RectGeometry.RECT_DOT_TOP +
+            (RectGeometry.RECT_DOT_ROWS - 1) * RectGeometry.RECT_DOT_STEP * 0.5f
+        val crossSize = SignalCross.sizeFor(RectGeometry.RECT_DOT_R)
+        if (leftCross) SignalCross.draw(c, RectGeometry.RECT_DOT_LX, crossY, crossSize, fg, FILL)
+        if (rightCross) SignalCross.draw(c, RectGeometry.RECT_DOT_RX, crossY, crossSize, fg, FILL)
     }
 
 

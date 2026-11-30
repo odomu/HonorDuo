@@ -764,9 +764,8 @@ internal object CapsuleRenderer {
      * chain that leads with SIM 2 draws SIM 2 on the row nearest the line - the same
      * reading the ring gives.
      */
-    private fun stackedPair(
-        chain: IntArray?, a: StatusAppearance, levels: IntArray?, dataLevel: Int,
-    ): Pair<Int, Int>? {
+    /** The two card slots a stacked pair names, in drawing order. */
+    private fun stackedSlots(chain: IntArray?, a: StatusAppearance, levels: IntArray?): Pair<Int, Int>? {
         if (a.dataSimOnly || chain == null) return null
         val bothCards = chain.contains(Prefs.PART_SIM_1) && chain.contains(Prefs.PART_SIM_2)
         val aggregate = chain.contains(Prefs.PART_MOBILE) && a.dualSim && (levels?.size ?: 0) >= 2
@@ -774,8 +773,15 @@ internal object CapsuleRenderer {
         val first = chain.firstOrNull {
             it == Prefs.PART_SIM_1 || it == Prefs.PART_SIM_2 || it == Prefs.PART_MOBILE
         } ?: return null
+        return if (first == Prefs.PART_SIM_2) 1 to 0 else 0 to 1
+    }
+
+    private fun stackedPair(
+        chain: IntArray?, a: StatusAppearance, levels: IntArray?, dataLevel: Int,
+    ): Pair<Int, Int>? {
+        val slots = stackedSlots(chain, a, levels) ?: return null
         fun level(slot: Int) = levels?.getOrNull(slot)?.takeIf { it >= 0 } ?: dataLevel
-        return if (first == Prefs.PART_SIM_2) level(1) to level(0) else level(0) to level(1)
+        return level(slots.first) to level(slots.second)
     }
 
     /** Row pitch of a stacked pair, as a multiple of the dot radius; the ring's own. */
@@ -1139,8 +1145,6 @@ internal object CapsuleRenderer {
         val rightFlank = cap?.dotsIn(IconZones.Zone.RIGHT) == true
         val inactive = withAlpha(fg, a.trackAlpha)
         val columns = a.signalColumns.coerceIn(4, 5)
-        val topActive = if (top < 0) 0 else levelMapped(top, columns)
-        val bottomActive = if (bottom < 0) 0 else levelMapped(bottom, columns)
         val topYRaw = CapsuleGeometry.capDotTopY()
         val bottomYRaw = CapsuleGeometry.capDotBottomY()
         val rawPitch = capsuleDotPitch(a, columns)
@@ -1159,37 +1163,45 @@ internal object CapsuleRenderer {
         // enabled - draws two rows, exactly as the ring's openings do. The second row
         // goes outward, into the band the capsule's host already reserves above/below
         // the body, so the centre readings keep the interior they were sized for.
-        val topPair = stackedPair(a.ringZones.getOrNull(IconZones.Zone.TOP.ordinal), a, slotLevels, dataLevel)
-        val bottomPair = stackedPair(a.ringZones.getOrNull(IconZones.Zone.BOTTOM.ordinal), a, slotLevels, dataLevel)
+        val topChain = a.ringZones.getOrNull(IconZones.Zone.TOP.ordinal)
+        val bottomChain = a.ringZones.getOrNull(IconZones.Zone.BOTTOM.ordinal)
+        val topPair = stackedPair(topChain, a, slotLevels, dataLevel)
+        val bottomPair = stackedPair(bottomChain, a, slotLevels, dataLevel)
+        val topSlots = stackedSlots(topChain, a, slotLevels)
+        val bottomSlots = stackedSlots(bottomChain, a, slotLevels)
         val rowStep = rawDotR * DUAL_ROW_PITCH
         val topSecondY = snap(topYRaw - rowStep)
         val bottomSecondY = snap(bottomYRaw + rowStep)
         FILL.style = Paint.Style.FILL
-        for (i in 0 until columns) {
-            val x = first + i * pitch
-            if (topRow) {
-                val pair = topPair
-                if (pair != null) {
-                    FILL.color = if (i < levelMapped(pair.first, columns)) fg else inactive
-                    c.drawCircle(x, topY, dotR, FILL)
-                    FILL.color = if (i < levelMapped(pair.second, columns)) fg else inactive
-                    c.drawCircle(x, topSecondY, dotR, FILL)
-                } else {
-                    FILL.color = if (i < topActive) fg else inactive
-                    c.drawCircle(x, topY, dotR, FILL)
+
+        // One row of beads; a card without service yields its middle bead(s) to a cross.
+        fun drawRow(y: Float, level: Int, cross: Boolean) {
+            for (i in 0 until columns) {
+                val x = first + i * pitch
+                FILL.color = if (!cross && i < levelMapped(level, columns)) fg else inactive
+                if (!(cross && SignalCross.replaces(i, columns))) {
+                    c.drawCircle(x, y, dotR, FILL)
                 }
             }
-            if (bottomRow) {
-                val pair = bottomPair
-                if (pair != null) {
-                    FILL.color = if (i < levelMapped(pair.first, columns)) fg else inactive
-                    c.drawCircle(x, bottomY, dotR, FILL)
-                    FILL.color = if (i < levelMapped(pair.second, columns)) fg else inactive
-                    c.drawCircle(x, bottomSecondY, dotR, FILL)
-                } else {
-                    FILL.color = if (i < bottomActive) fg else inactive
-                    c.drawCircle(x, bottomY, dotR, FILL)
-                }
+            if (cross) SignalCross.draw(c, centreX, y, SignalCross.sizeFor(dotR), fg, FILL)
+        }
+
+        if (topRow) {
+            val pair = topPair
+            if (pair != null && topSlots != null) {
+                drawRow(topY, pair.first, SignalCross.noService(topSlots.first))
+                drawRow(topSecondY, pair.second, SignalCross.noService(topSlots.second))
+            } else {
+                drawRow(topY, top, SignalCross.noService(topPart, StatusState.sDataSlot))
+            }
+        }
+        if (bottomRow) {
+            val pair = bottomPair
+            if (pair != null && bottomSlots != null) {
+                drawRow(bottomY, pair.first, SignalCross.noService(bottomSlots.first))
+                drawRow(bottomSecondY, pair.second, SignalCross.noService(bottomSlots.second))
+            } else {
+                drawRow(bottomY, bottom, SignalCross.noService(bottomPart, StatusState.sDataSlot))
             }
         }
         if (leftFlank || rightFlank) {
@@ -1208,6 +1220,7 @@ internal object CapsuleRenderer {
                     else -> dataLevel
                 }
                 val lActive = if (lLevel < 0) 0 else levelMapped(lLevel, columns)
+                val lCross = leftPart?.let { SignalCross.noService(it, StatusState.sDataSlot) } ?: false
                 val arcCenterCx = left + capR
                 for (i in 0 until columns) {
                     val t = (i - halfDiv) / halfDiv
@@ -1215,8 +1228,11 @@ internal object CapsuleRenderer {
                     val x = arcCenterCx + capR * cos(angle)
                     val y = capCy + capR * sin(angle)
                     FILL.color = if (i < lActive) fg else inactive
-                    c.drawCircle(x, y, flankDotR, FILL)
+                    if (!(lCross && SignalCross.replaces(i, columns))) {
+                        c.drawCircle(x, y, flankDotR, FILL)
+                    }
                 }
+                if (lCross) SignalCross.draw(c, left, capCy, SignalCross.sizeFor(flankDotR), fg, FILL)
             }
             if (rightFlank) {
                 val rightPart = a.ringZones.getOrNull(Prefs.ZONE_RIGHT)?.firstOrNull { Prefs.isSignalRow(it) }
@@ -1226,6 +1242,7 @@ internal object CapsuleRenderer {
                     else -> dataLevel
                 }
                 val rActive = if (rLevel < 0) 0 else levelMapped(rLevel, columns)
+                val rCross = rightPart?.let { SignalCross.noService(it, StatusState.sDataSlot) } ?: false
                 val arcCenterCx = right - capR
                 for (i in 0 until columns) {
                     val t = (i - halfDiv) / halfDiv
@@ -1233,8 +1250,11 @@ internal object CapsuleRenderer {
                     val x = arcCenterCx + capR * cos(angle)
                     val y = capCy + capR * sin(angle)
                     FILL.color = if (i < rActive) fg else inactive
-                    c.drawCircle(x, y, flankDotR, FILL)
+                    if (!(rCross && SignalCross.replaces(i, columns))) {
+                        c.drawCircle(x, y, flankDotR, FILL)
+                    }
                 }
+                if (rCross) SignalCross.draw(c, right, capCy, SignalCross.sizeFor(flankDotR), fg, FILL)
             }
         }
     }

@@ -42,6 +42,7 @@ import io.github.odomu.honorduo.model.StatusState
 import io.github.odomu.honorduo.ui.render.GlyphInk
 import io.github.odomu.honorduo.ui.render.IconZones
 import io.github.odomu.honorduo.ui.render.OutSignalRenderer
+import io.github.odomu.honorduo.ui.render.SignalCross
 import io.github.odomu.honorduo.ui.render.geometry.IconGeometry
 import io.github.odomu.honorduo.ui.view.GlyphView
 import io.github.odomu.honorduo.ui.view.OutSignalView
@@ -494,6 +495,8 @@ internal object StatusBarRowManager {
         signal.type2 = if (a.dataSimOnly || !dual) null else row.state.slotTypes[1].ifEmpty { fallback }
         signal.bars = max(0, reading[0])
         signal.dots = reading[1]
+        signal.cross = SignalCross.noService(if (dual) 0 else firstSlot)
+        signal.cross2 = dual && SignalCross.noService(1)
         var height = OutSignalRenderer.outSignalHeight(a, a.outSignalSize, density, dual)
         // The reading is centred in the row, and its caption is drawn flush with its TOP,
         // so anything taller than the row overflows UPWARD first and the bar's top edge
