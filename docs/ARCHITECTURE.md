@@ -120,7 +120,34 @@ Wi-Fi 画成外侧的两段弧，其余组件（电量数字、制式、时钟�
   把字形的可绘制宽度加上去：缩放仍按高度求，增加出来的宽度成为两侧留白，字形大小不变，
   但状态栏不会再把它裁掉（此前状态栏里外侧弧被裁，预览里却是完整的）。
 
-### 2.4 生效范围（排除位掩码）
+### 2.4 合并风格
+
+合并风格有三项：圆环、胶囊、堆叠。堆叠不是第三种几何，而是同一份合并风格里的信号堆叠形态：
+它关闭三合一字形，把信号交给 `OutSignalView`，Wi-Fi 与电池保持原生图标。
+
+堆叠的配置在 `StatusAppearance` 里由 `KEY_STACK_MODE` 派生，**不写入**圆环/胶囊的
+`signal_mode`、`stacked_signal`、`mobile_type_mode` 或 `show_sim_*` 键：
+
+- 选择堆叠：只写 `stackMode=true`；派生结果为 `glyph=false`、`signalOutOfRing=true`、
+  `stackedSignal=true`、`typeMode=OUT_RING`、`showSim1/showSim2=true`、`stackStyle=DOTS`、
+  `stackLabel=BESIDE`。
+- 选择圆环 / 胶囊：只写 `stackMode=false`、`trioStyle` 和 `mergeIcons=true`；两套几何的原有配置原样恢复。
+- 堆叠态由 `StatusAppearance.stackedOut()` 判定；`StatusBarRowManager.syncSignal()` 挂 `OutSignalView`，
+  `StatusBarIconManager.isOwned()` 因此接管移动信号槽。字形不挂载，原生 Wi-Fi / 电池正常显示。
+- 双卡堆叠读数以 `sims >= 2` 为准：即使某一槽的 `slotLevels` 尚未采样，第一排用聚合档位、第二排先画未点亮行；
+  `showSim2` 只关闭字形内的卡二行，不裁剪环外堆叠读数。`slotHasRow()` 也承认单槽真实读数，避免重插卡后
+  短暂回落成单排。
+- 无服务与无卡分开：`ServiceState` 按槽写入 `sSlotInService`，有卡但不在服务区时在对应信号行画叉；
+  无卡时没有该行，不画叉。预览没有真实服务状态，因此不画叉。
+- 外观 → 布局里的「环外组件间距」统一作用于信号、性能读数和网络类型，默认 0dp；堆叠模式下隐藏「环内排序」，
+  点击预览区直接打开信号卡。网络类型默认 12dp / 600 字重。
+
+### 2.5 图标交还
+
+`StatusBarIconManager.handBackAll()` 不能盲目恢复隐藏前的 `VISIBLE`：Wi-Fi 可能在这期间已经关闭。
+对 Wi-Fi id 重新检查 `WifiPresence.isConnected`，未连接保持 `GONE`，与 `release()` 的规则一致。
+
+### 2.6 生效范围（排除位掩码）
 
 `KEY_EFFECTIVE_SCOPE` 存的是**排除位**：`1` 控制中心、`2` 通知面板、`4` 锁屏，`0` 表示全部生效。
 设置页展示成三项多选（勾选=生效），因此三项全勾就是 `0`。
