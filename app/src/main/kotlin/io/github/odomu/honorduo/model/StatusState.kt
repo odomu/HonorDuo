@@ -485,7 +485,9 @@ internal class StatusState(val host: View) {
          */
         @JvmStatic
         fun slotHasRow(slot: Int, level: Int): Boolean =
-            slotEnabled(slot) && (level >= 0 || sSlotKnown)
+            // A real reading proves the card is there even if the enablement list is
+            // briefly stale; otherwise a dual-SIM bar collapsed to one row.
+            level >= 0 || (slotEnabled(slot) && sSlotKnown)
 
         private const val WHITE = 0xFFFFFFFF.toInt()
         private const val DEFAULT_FOREGROUND = WHITE

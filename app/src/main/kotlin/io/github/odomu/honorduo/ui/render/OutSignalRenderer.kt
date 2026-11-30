@@ -94,10 +94,16 @@ internal object OutSignalRenderer {
             } else if (dataSlot == 1 && slot1 >= 0) {
                 bars = slot1
             }
-        } else if (slot0 >= 0 && sims >= 2) {
-            // The second card's row is drawn whenever that card exists, even unlit.
-            bars = slot0
-            dots = maxOf(0, slot1)
+        } else if (sims >= 2) {
+            // The card count is the authoritative "two rows exist" signal. A slot can
+            // still have no sampled level (the telephony poll has not answered yet),
+            // in which case the aggregate level feeds the first row and the second
+            // starts unlit instead of the whole row disappearing.
+            bars = if (slot0 >= 0) slot0 else mobileLevel
+            // The second card's own reading can be missing while telephony still
+            // reports two cards; falling back to the aggregate level keeps the
+            // secondary dot row visible instead of drawing four unlit dots.
+            dots = if (slot1 >= 0) slot1 else mobileLevel
         } else {
             bars = firstAnswered
         }
@@ -618,7 +624,10 @@ internal object OutSignalRenderer {
         if (!reference.isFinite() || reference <= 0f) {
             return safePx(px, px)
         }
-        return safePx(outSignalInkHeight(a, dual) * px / reference, px)
+        // The two-row block reads larger than its dp setting because the dot row sits
+        // under the bars; trim it slightly so it keeps the same visual weight as the
+        // native icon beside it.
+        return safePx(outSignalInkHeight(a, dual) * px / reference * DUAL_ROW_HEIGHT_TRIM, px)
     }
 
     /**
@@ -948,7 +957,7 @@ internal object OutSignalRenderer {
         if (size <= 0f) {
             return
         }
-        applyWeight(max(a.typeWeight, LABEL_WEIGHT))
+        applyWeight(a.typeWeight.coerceAtLeast(MIN_TYPE_WEIGHT))
         TEXT.textSize = size
         TEXT.color = fg
         TEXT.getTextBounds(text, 0, text.length, TEXT_INK)
@@ -993,6 +1002,15 @@ internal object OutSignalRenderer {
 
 
     private const val LABEL_WEIGHT = 700
+
+    /** A user weight below this is unreadable at caption size; treat it as the floor. */
+    private const val MIN_TYPE_WEIGHT = 100
+
+    /** The dot row makes the block taller than its bars; trim the fitted height by this. */
+    private const val DUAL_ROW_HEIGHT_TRIM = 0.85f
+
+    /** Keep an above-bar caption this many design units clear of the reading's ink top. */
+    private const val LABEL_HANG_INSET = 1f
 
 
     /** Floor for the idle arrows: the track alpha alone renders them nearly invisible. */
@@ -1154,7 +1172,7 @@ internal object OutSignalRenderer {
             val labelX = typeLabelXOverBar1(type, bar1Center, capSize)
             drawOutLabel(
                 c, type, labelX,
-                inkTop + 4f * scale, scale, fg, a, dual = dotRow, hang = true,
+                inkTop + LABEL_HANG_INSET * scale, scale, fg, a, dual = dotRow, hang = true,
             )
         }
 
@@ -1355,7 +1373,7 @@ internal object OutSignalRenderer {
     ) {
         val size = outCaptionSize(a, dual) * scale
         // Small bold label: enough weight to stay legible at 6sp.
-        applyWeight(max(a.typeWeight, LABEL_WEIGHT))
+        applyWeight(a.typeWeight.coerceAtLeast(MIN_TYPE_WEIGHT))
         TEXT.textSize = size
         TEXT.color = fg
         // `hang` puts the caption's DRAWN top on `edge`; otherwise its baseline sits a gap

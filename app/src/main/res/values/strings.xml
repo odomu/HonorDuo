@@ -74,8 +74,8 @@
     <string name="out_dot_size_summary">默认 100%，与信号条同宽；可调 40–180。</string>
     <string name="out_signal_size_title">堆叠信号大小</string>
     <string name="out_signal_size_summary">默认 16dp，可调 6–20dp。</string>
-    <string name="out_signal_margin_title">环外间距</string>
-    <string name="out_signal_margin_summary">统一控制环外组件之间的左右间距，默认 0dp，可调 0–16dp。</string>
+    <string name="out_signal_margin_title">环外组件间距</string>
+    <string name="out_signal_margin_summary">统一配置所有环外组件之间的间距，默认 0dp，可调 0–16dp。</string>
     <string name="ring_position_sim_1">卡一信号点的位置</string>
     <string name="ring_position_sim_2">卡二信号点的位置</string>
     <string name="ring_position_value">电量数字的位置</string>
@@ -386,7 +386,7 @@
     <string name="type_size_summary">默认 32，可调 16–44。</string>
 
     <string name="out_type_size_title">环外网络类型字号</string>
-    <string name="out_type_size_summary">默认 14dp，可调 8–26dp；只作用于网络类型。</string>
+    <string name="out_type_size_summary">默认 12dp，可调 8–26dp；只作用于网络类型。</string>
 
     <string name="type_suffix_scale_title">5GA 中 A 的比例</string>
     <string name="type_suffix_scale_summary" formatted="false">默认 65%，可调 50–100%。</string>

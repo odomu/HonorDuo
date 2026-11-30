@@ -1525,7 +1525,7 @@ object Prefs {
      * 12 rather than the 14 the in-ring type uses: beside the signal bars and the
      * battery it is a caption, not a reading.
      */
-    const val DEF_OUT_TYPE_SIZE_DP = 14
+    const val DEF_OUT_TYPE_SIZE_DP = 12
     const val KEY_ANTI_BURN_IN = "anti_burn_in"
     const val DEF_ANTI_BURN_IN = true
     const val BURN_IN_INTERVAL_MS = 30_000L
@@ -1566,7 +1566,7 @@ object Prefs {
     const val DEF_OUT_TYPE_MARGIN_RIGHT = 2
 
     /** 2dp: the gap the reading keeps from the system icons beside it. */
-    const val DEF_OUT_SIGNAL_MARGIN = 2
+    const val DEF_OUT_SIGNAL_MARGIN = 0
 
     /** 65% for the trailing "A": the reference's 56/86 ratio. */
     const val DEF_TYPE_SUFFIX_SCALE = 65
@@ -1577,7 +1577,7 @@ object Prefs {
     /** 100%: a bead whose diameter is exactly the ring's thickness. */
     const val DEF_DOT_SCALE = 100
 
-    const val DEF_TYPE_WEIGHT = DEF_FONT_WEIGHT
+    const val DEF_TYPE_WEIGHT = 600
     const val DEF_TRACK_ALPHA = 56
 
     const val DEF_DEBUG_LOG = false
