@@ -34,6 +34,7 @@ class ModuleSettings {
     @JvmField
     var enabled = Prefs.DEF_ENABLED
     @JvmField
+    var stackMode = Prefs.DEF_STACK_MODE
     var mergeIcons = Prefs.DEF_MERGE_ICONS
     @JvmField
     var showWifi = false
@@ -481,6 +482,7 @@ class ModuleSettings {
         @JvmStatic
         fun defaults(): ModuleSettings = ModuleSettings().apply {
             enabled = Prefs.DEF_ENABLED
+            stackMode = Prefs.DEF_STACK_MODE
             mergeIcons = Prefs.DEF_MERGE_ICONS
             showWifi = Prefs.DEF_SHOW_WIFI
             showMobile = Prefs.DEF_SHOW_MOBILE
@@ -651,6 +653,7 @@ class ModuleSettings {
         fun from(p: SharedPreferences, density: Float, styleOverride: Int): ModuleSettings {
             val s = ModuleSettings()
             s.enabled = p.getBoolean(Prefs.KEY_ENABLED, Prefs.DEF_ENABLED)
+            s.stackMode = p.getBoolean(Prefs.KEY_STACK_MODE, Prefs.DEF_STACK_MODE)
             s.mergeIcons = p.getBoolean(Prefs.KEY_MERGE_ICONS, Prefs.DEF_MERGE_ICONS)
             // The style first: the component switches below are stored per
             // arrangement, so which key to read depends on it.
@@ -1013,6 +1016,7 @@ class ModuleSettings {
             if (bundle == null) return defaults()
             val s = ModuleSettings()
             s.enabled = bundle.getBoolean(Prefs.KEY_ENABLED, Prefs.DEF_ENABLED)
+            s.stackMode = bundle.getBoolean(Prefs.KEY_STACK_MODE, Prefs.DEF_STACK_MODE)
             s.mergeIcons = bundle.getBoolean(Prefs.KEY_MERGE_ICONS, Prefs.DEF_MERGE_ICONS)
             // The style first, for the same reason as the stored read.
             s.navStyle = Prefs.normalizeNavStyle(
@@ -1572,6 +1576,7 @@ class ModuleSettings {
      */
     fun copy(): ModuleSettings = ModuleSettings().also { s ->
         s.enabled = enabled
+        s.stackMode = stackMode
         s.mergeIcons = mergeIcons
         s.showWifi = showWifi
         s.showMobile = showMobile
@@ -1766,6 +1771,7 @@ class ModuleSettings {
         val k = if (Prefs.isCapsuleKey(key)) Prefs.styledBase(key) else key
         when (k) {
             Prefs.KEY_ENABLED -> enabled = src.enabled
+            Prefs.KEY_STACK_MODE -> stackMode = src.stackMode
             Prefs.KEY_MERGE_ICONS -> mergeIcons = src.mergeIcons
             Prefs.KEY_SHOW_WIFI -> showWifi = src.showWifi
             Prefs.KEY_SHOW_MOBILE -> showMobile = src.showMobile
@@ -1928,6 +1934,7 @@ class ModuleSettings {
         putInt(Prefs.KEY_NAV_LABELS, Prefs.normalizeNavLabels(navLabels))
         putInt(Prefs.KEY_TRIO_STYLE, style)
         putBoolean(Prefs.KEY_ENABLED, enabled)
+        putBoolean(Prefs.KEY_STACK_MODE, stackMode)
         putBoolean(Prefs.KEY_MERGE_ICONS, mergeIcons)
         putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_WIFI, style), showWifi)
         putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_MOBILE, style), showMobile)
@@ -2088,7 +2095,7 @@ class ModuleSettings {
         if (!clockDigitColorsOnLight.contentEquals(other.clockDigitColorsOnLight)) return false
 
         // Scalar fields grouped by domain
-        return enabled == other.enabled && mergeIcons == other.mergeIcons && fontPath == other.fontPath &&
+        return enabled == other.enabled && stackMode == other.stackMode && mergeIcons == other.mergeIcons && fontPath == other.fontPath &&
             autoEnabledParts == other.autoEnabledParts &&
             debugLog == other.debugLog && antiBurnIn == other.antiBurnIn &&
             // Styles & layout dimensions

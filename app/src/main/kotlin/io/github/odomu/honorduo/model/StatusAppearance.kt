@@ -50,8 +50,11 @@ class StatusAppearance(c: ModuleSettings) {
     /** The master switch. Controls all component displays. False hands everything back to system. */
     @JvmField val enabled: Boolean = c.enabled
 
-    /** The merge-icons switch (original trio 3-in-1 switch). */
-    @JvmField val mergeIcons: Boolean = c.mergeIcons
+    /** Isolated stacked-signal mode; ring/capsule settings stay untouched. */
+    @JvmField val stackMode: Boolean = c.stackMode
+
+    /** The merge-icons switch (original trio 3-in-1 switch), disabled while stacked. */
+    @JvmField val mergeIcons: Boolean = c.mergeIcons && !stackMode
 
     /** True when both master switch and icon-merging are enabled. */
     @JvmField val glyph: Boolean = enabled && mergeIcons
@@ -106,19 +109,19 @@ class StatusAppearance(c: ModuleSettings) {
         Prefs.clamp(outBarPitch, Prefs.MIN_OUT_BAR_PITCH, Prefs.MAX_OUT_BAR_PITCH) / 100f
 
     /** The signal is drawn beside the glyph, i.e. handed back to the system. */
-    @JvmField val signalOutOfRing: Boolean = enabled && c.signalMode == Prefs.SIGNAL_OUT_RING
+    @JvmField val signalOutOfRing: Boolean = enabled && (c.signalMode == Prefs.SIGNAL_OUT_RING || stackMode)
 
     /** While out of ring, the module draws its own stacked reading. */
-    @JvmField val stackedSignal: Boolean = enabled && c.stackedSignal
+    @JvmField val stackedSignal: Boolean = enabled && (c.stackedSignal || stackMode)
 
     /** The user wants a second row of level dots; see [dualSimRows]. */
     @JvmField val dualSim: Boolean = enabled && c.dualSim
 
     /** SIM 1's own row of four dots is wanted, as a component of its own. */
-    @JvmField val showSim1: Boolean = enabled && c.showSim1
+    @JvmField val showSim1: Boolean = enabled && (c.showSim1 || stackMode)
 
     /** SIM 2's own row of four dots is wanted; see [showSim1]. */
-    @JvmField val showSim2: Boolean = enabled && c.showSim2
+    @JvmField val showSim2: Boolean = enabled && (c.showSim2 || stackMode)
 
     /** The user wants only the current data SIM in the out-of-ring reading. */
     @JvmField val dataSimOnly: Boolean = c.dataSimOnly
@@ -136,7 +139,7 @@ class StatusAppearance(c: ModuleSettings) {
     @JvmField val boltWanted: Boolean = c.showBolt
 
     /** [Prefs.MOBILE_TYPE_OFF], `IN_RING` or `OUT_RING`. */
-    @JvmField val typeMode: Int = c.mobileTypeMode
+    @JvmField val typeMode: Int = if (stackMode) Prefs.MOBILE_TYPE_OUT_RING else c.mobileTypeMode
 
     /**
      * Where the type is drawn, decided by one fact: whether it is placed in a band.
@@ -147,7 +150,7 @@ class StatusAppearance(c: ModuleSettings) {
      * the mode said "outside" was drawn outside anyway. Placement is what the renderer
      * acts on, so placement is what decides.
      */
-    @JvmField val typeInRing: Boolean = c.ringZones.any { it.contains(Prefs.PART_TYPE) }
+    @JvmField val typeInRing: Boolean = !stackMode && c.ringZones.any { it.contains(Prefs.PART_TYPE) }
 
     /**
      * The network type is drawn as a status-bar view outside the glyph.
@@ -156,7 +159,7 @@ class StatusAppearance(c: ModuleSettings) {
      * ring, and the type would otherwise vanish instead of moving to the place the layout
      * has for it.
      */
-    @JvmField val typeOutOfRing: Boolean = enabled && !typeInRing && c.mobileTypeMode == Prefs.MOBILE_TYPE_OUT_RING
+    @JvmField val typeOutOfRing: Boolean = enabled && !typeInRing && typeMode == Prefs.MOBILE_TYPE_OUT_RING
 
     /** The charging power is drawn in the out-of-ring strip; see [perfAnywhere]. */
     @JvmField val perfPower: Boolean = enabled && c.perfPower
@@ -401,7 +404,7 @@ class StatusAppearance(c: ModuleSettings) {
      * moment the second card comes back.
      */
     @JvmField val stackStyle: Int =
-        if (c.dataSimOnly) Prefs.STACK_STYLE_DOTS else c.stackStyle
+        if (stackMode || c.dataSimOnly) Prefs.STACK_STYLE_DOTS else c.stackStyle
 
     /**
      * How the ring's two stacked signal rows are drawn; see [Prefs.KEY_RING_STACK_STYLE].
@@ -418,7 +421,7 @@ class StatusAppearance(c: ModuleSettings) {
      * to the standalone label, and the two-row style does the same - its caption sits
      * over the first bar of each row, so it needs no label column of its own.
      */
-    @JvmField val stackLabel: Int = c.stackLabel
+    @JvmField val stackLabel: Int = if (stackMode) Prefs.STACK_LABEL_BESIDE else c.stackLabel
     @JvmField val antiBurnIn: Boolean = enabled && c.antiBurnIn
     @JvmField val signalColumns: Int = c.signalColumns
 

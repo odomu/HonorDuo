@@ -312,10 +312,24 @@ internal fun ContentControlRow(
             R.string.merge_icons_summary, listOf(settings.enabled to R.string.master_module_title)) { value -> update { it.setMergeIcons(value) } }
         ContentControl.Style -> {
             val styles = listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)
-            ContentChoice(styles.indexOf(a.style).coerceAtLeast(0), R.string.trio_style_title,
+            val stackedIndex = styles.size
+            ContentChoice(
+                if (settings.stackMode) stackedIndex else styles.indexOf(a.style).coerceAtLeast(0),
+                R.string.trio_style_title,
                 null,
-                listOf(R.string.trio_style_ring, R.string.trio_style_capsule),
-                master) { index -> update { it.setTrioStyle(styles[index]) } }
+                listOf(R.string.trio_style_ring, R.string.trio_style_capsule, R.string.trio_style_stacked),
+                master,
+            ) { index -> update {
+                    if (index == stackedIndex) {
+                        it.setStackMode(true)
+                    } else {
+                        // Only leave stacked mode; ring/capsule keys were not modified.
+                        it.setStackMode(false)
+                        it.setTrioStyle(styles[index])
+                        it.setMergeIcons(true)
+                    }
+                }
+            }
         }
         ContentControl.AntiBurnIn -> ContentToggle(
             checked = settings.antiBurnIn,
@@ -354,7 +368,7 @@ internal fun ContentControlRow(
             title = R.string.stacked_signal_title,
             summaryRes = R.string.stacked_signal_summary,
             dependencies = listOf(a.signalOutOfRing to R.string.ring_position_mobile),
-        ) { value -> update { it.setStackedSignal(value) } }
+        ) { value -> update { it.setStackMode(value) } }
         ContentControl.MobileActivity -> if (a.signalOutOfRing) {
             ContentToggle(
                 checked = settings.showMobileActivity,

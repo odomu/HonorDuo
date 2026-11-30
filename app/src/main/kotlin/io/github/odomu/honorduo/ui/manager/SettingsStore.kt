@@ -90,6 +90,7 @@ class SettingsStore(val context: Context) {
         ModuleSettings.from(preferences(), density, Prefs.normalizeTrioStyle(style))
 
     fun setEnabled(value: Boolean) = writeBoolean(Prefs.KEY_ENABLED, value)
+    fun setStackMode(value: Boolean) = writeBoolean(Prefs.KEY_STACK_MODE, value)
     fun setMergeIcons(value: Boolean) = writeBoolean(Prefs.KEY_MERGE_ICONS, value)
     fun setShowWifi(value: Boolean) = writeStyled(style(), Prefs.KEY_SHOW_WIFI) { e, k ->
         e.putBoolean(k, value) }
@@ -789,6 +790,7 @@ class SettingsStore(val context: Context) {
         val style = Prefs.normalizeTrioStyle(snapshot.trioStyle)
         push { prefs ->
             prefs.putBoolean(Prefs.KEY_ENABLED, snapshot.enabled)
+            prefs.putBoolean(Prefs.KEY_STACK_MODE, snapshot.stackMode)
             prefs.putBoolean(Prefs.KEY_MERGE_ICONS, snapshot.mergeIcons)
             prefs.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_WIFI, style), snapshot.showWifi)
             prefs.putBoolean(Prefs.styledKey(Prefs.KEY_SHOW_MOBILE, style), snapshot.showMobile)

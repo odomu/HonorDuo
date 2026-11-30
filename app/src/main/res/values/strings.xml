@@ -157,6 +157,7 @@
     <string name="trio_style_title">三合一样式</string>
     <string name="trio_style_ring">圆环</string>
     <string name="trio_style_capsule">胶囊</string>
+    <string name="trio_style_stacked">堆叠</string>
     <string name="anti_burn_in_title">智能防烧屏</string>
     <string name="anti_burn_in_summary">周期性微幅位移，保护 OLED 屏幕防残影</string>
     <string name="show_wifi_title">显示 Wi-Fi 弧</string>

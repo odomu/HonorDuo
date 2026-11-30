@@ -184,18 +184,24 @@ class StatusPreviewView @JvmOverloads constructor(
         highlight = zone
         invalidate()
     }
+    /** Whether this frame draws the out-of-ring stacked reading instead of the glyph. */
+    fun isStackedReading(): Boolean {
+        val a = StatusAppearance.of(settings)
+        return !a.glyph && a.stackedOut()
+    }
+
     /** The zone a view-space point lands in, or `null` for the two out-of-ring cells. */
     fun zoneAt(x: Float, y: Float): IconZones.Zone? {
         // Those two cells draw the status bar's own views, not the glyph, so the glyph's
         // thirds do not describe them.
-        if (outTypeOnly || outSignalOnly) return null
+        if (outTypeOnly || outSignalOnly || isStackedReading()) return null
         val t = zoneTransform(width, height, inset, settings) ?: return null
         return IconZones.zoneAt(t, StatusAppearance.of(settings), x, y)
     }
 
     /** Whether a view-space point lands on the ring's outline. */
     fun isBatteryRingAt(x: Float, y: Float): Boolean {
-        if (outTypeOnly || outSignalOnly) return false
+        if (outTypeOnly || outSignalOnly || isStackedReading()) return false
         val a = StatusAppearance.of(settings)
         val sims = slotLevels?.count { it >= 0 } ?: 0
         return IconZones.batteryRingAt(
@@ -251,11 +257,19 @@ class StatusPreviewView @JvmOverloads constructor(
                     ) -> Unit
 
                     else -> {
-                        // false: the glyph must not punch a hole through the preview background.
-                        IconRenderer.drawInto(
-                            canvas, innerW, innerH, level, charging, quickCharging, powerSave, low,
-                            wifiLevel, mobileLevel, slotLevels, mobileType, foreground, settings, false,
-                        )
+                        val appearance = StatusAppearance.of(settings)
+                        if (!appearance.glyph && appearance.stackedOut()) {
+                            // The stacked preset hands the merged glyph back; the large
+                            // preview must show the out-of-ring reading, not a capsule
+                            // whose signal is no longer drawn inside it.
+                            drawOutSignal(canvas, innerW, innerH)
+                        } else if (appearance.glyph) {
+                            // false: the glyph must not punch a hole through the preview background.
+                            IconRenderer.drawInto(
+                                canvas, innerW, innerH, level, charging, quickCharging, powerSave, low,
+                                wifiLevel, mobileLevel, slotLevels, mobileType, foreground, settings, false,
+                            )
+                        }
                     }
                 }
             }

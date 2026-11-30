@@ -478,7 +478,10 @@ internal object StatusBarRowManager {
             }
         }
         // Per-card types; an unanswered card borrows the sampled type so no label goes blank.
-        if (reading[1] >= 0 && !a.showSim2) {
+        // The stacked reading is the card pair itself; showSim2 only controls the
+        // per-card rows drawn inside the glyph. Dropping the second row here made
+        // a dual-SIM stacked bar collapse to one card even though both were read.
+        if (reading[1] >= 0 && !a.showSim2 && !a.stackedOut()) {
             reading[1] = -1
         }
         val fallback = StatusState.sMobileType.ifEmpty { null }

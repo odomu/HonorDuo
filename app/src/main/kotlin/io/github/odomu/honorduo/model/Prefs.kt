@@ -73,6 +73,8 @@ object Prefs {
     const val ACTION_CITYINFO_CHANGE = "com.hihonor.android.action.CITYINFO_CHANGE"
     // Keys.
     const val KEY_ENABLED = "enabled"
+    /** Isolated stacked-signal mode: derived signal/type settings, ring config untouched. */
+    const val KEY_STACK_MODE = "stack_mode"
     const val KEY_MERGE_ICONS = "merge_icons"
     /**
      * Overall size of the trio glyph, as a percentage of the size the host box
@@ -1243,6 +1245,7 @@ object Prefs {
 
     // Defaults.
     const val DEF_ENABLED = true
+    const val DEF_STACK_MODE = false
     const val DEF_MERGE_ICONS = true
     const val DEF_SHOW_WIFI = false
     const val DEF_SHOW_MOBILE = true

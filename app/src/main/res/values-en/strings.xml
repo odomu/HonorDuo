@@ -111,6 +111,7 @@
     <string name="trio_style_title">Glyph style</string>
     <string name="trio_style_ring">Ring</string>
     <string name="trio_style_capsule">Capsule</string>
+    <string name="trio_style_stacked">Stacked</string>
     <string name="anti_burn_in_title">Smart burn-in protection</string>
     <string name="anti_burn_in_summary">Periodic micro-shifts to protect OLED from burn-in</string>
     <string name="show_wifi_title">Wi-Fi arcs</string>

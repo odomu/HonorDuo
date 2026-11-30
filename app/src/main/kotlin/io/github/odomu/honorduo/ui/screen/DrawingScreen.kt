@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -302,7 +303,18 @@ private fun DrawingEditorCard(
                 snapshotForStyle = snapshotForStyle,
                 onSelect = { style ->
                     lastSelection = null
-                    update { it.setTrioStyle(style) }
+                    update {
+                        // Leaving stacked mode only clears the mode flag. The ring and
+                        // capsule keys were never touched while it was on, so each
+                        // arrangement comes back exactly as it was.
+                        it.setStackMode(false)
+                        it.setTrioStyle(style)
+                        it.setMergeIcons(true)
+                    }
+                },
+                onSelectStacked = {
+                    lastSelection = null
+                    update { it.setStackMode(true) }
                 },
             )
             Text(
@@ -345,6 +357,7 @@ private fun DrawingEditorCard(
                     }
                 },
                 onEditBattery = { editing = SettingsPart.Battery },
+                onEditSignal = { editing = SettingsPart.Mobile },
                 onEditAppearance = { editing = SettingsPart.Appearance },
                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
             )
@@ -366,90 +379,94 @@ private fun DrawingEditorCard(
             }
         }
 
-        DrawingSection(R.string.drawing_order_title) {
-            // The strip lists the zones this arrangement actually has.
-            val zones = zonesFor(appearance)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                zones.forEach { zone ->
-                    val selected = zone == openZone
-                    val text = stringResource(zoneLabelRes(zone))
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(
-                                if (selected) MiuixTheme.colorScheme.surface
-                                else Color.Transparent
+        // The in-ring order only describes the merged glyph. The stacked preset
+        // has no glyph, so leaving this section visible offers an edit with no effect.
+        if (appearance.mergeIcons) {
+            DrawingSection(R.string.drawing_order_title) {
+                // The strip lists the zones this arrangement actually has.
+                val zones = zonesFor(appearance)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    zones.forEach { zone ->
+                        val selected = zone == openZone
+                        val text = stringResource(zoneLabelRes(zone))
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(
+                                    if (selected) MiuixTheme.colorScheme.surface
+                                    else Color.Transparent
+                                )
+                                .clickable {
+                                    openZone = zone
+                                    pressed = null
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = text,
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
                             )
-                            .clickable {
-                                openZone = zone
-                                pressed = null
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+
+                val chain = appearance.ringZones[openZone.ordinal]
+                // Shown whenever the signal is out of ring, not only when a signal row happens to be in this zone's list.
+                if (appearance.signalOutOfRing) {
+                    SignalOutOfRingNotice()
+                }
+                val actual = IconZones.occupant(
+                    openZone, appearance, scene.level, scene.charging,
+                    scene.wifiLevel, PREVIEW_TYPE, sims,
+                )
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (chain.isEmpty()) {
                         Text(
-                            text = text,
-                            style = MiuixTheme.textStyles.footnote1,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                            maxLines = 1,
+                            text = stringResource(R.string.drawing_priority_empty_summary),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                        )
+                    }
+                    chain.forEachIndexed { index, id ->
+                        val part = IconZones.decodePart(id) ?: return@forEachIndexed
+                        PriorityPreferenceRow(
+                            index = index,
+                            part = part,
+                            lastIndex = chain.size - 1,
+                            isDrawing = part == actual,
+                            onMove = { i, delta -> reorderZone(openZone, i, delta) },
+                            onRemove = { reorderZone(openZone, index, REMOVE) },
+                            // The same sheet the library opens, so the two entrances cannot
+                            // disagree about what a piece's settings are.
+                            onEdit = { SettingsPart.of(part)?.let { editing = it } },
                         )
                     }
                 }
-            }
-            Spacer(Modifier.height(10.dp))
 
-            val chain = appearance.ringZones[openZone.ordinal]
-            // Shown whenever the signal is out of ring, not only when a signal row happens to be in this zone's list.
-            if (appearance.signalOutOfRing) {
-                SignalOutOfRingNotice()
-            }
-            val actual = IconZones.occupant(
-                openZone, appearance, scene.level, scene.charging,
-                scene.wifiLevel, PREVIEW_TYPE, sims,
-            )
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (chain.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.drawing_priority_empty_summary),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                    )
+                lastSelection?.let { selection ->
+                    PlacementFeedback(selection, appearance, scene, sims)
                 }
-                chain.forEachIndexed { index, id ->
-                    val part = IconZones.decodePart(id) ?: return@forEachIndexed
-                    PriorityPreferenceRow(
-                        index = index,
-                        part = part,
-                        lastIndex = chain.size - 1,
-                        isDrawing = part == actual,
-                        onMove = { i, delta -> reorderZone(openZone, i, delta) },
-                        onRemove = { reorderZone(openZone, index, REMOVE) },
-                        // The same sheet the library opens, so the two entrances cannot
-                        // disagree about what a piece's settings are.
-                        onEdit = { SettingsPart.of(part)?.let { editing = it } },
-                    )
+
+                Button(
+                    onClick = { picking = openZone },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.drawing_priority_add))
                 }
-            }
-
-            lastSelection?.let { selection ->
-                PlacementFeedback(selection, appearance, scene, sims)
-            }
-
-            Button(
-                onClick = { picking = openZone },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                Text(stringResource(R.string.drawing_priority_add))
             }
         }
 
@@ -566,34 +583,87 @@ private fun drawingPartLabel(part: SettingsPart): Int = when (part) {
 @Composable
 private fun DrawingStyleSelector(
     settings: ModuleSettings, scene: PreviewScene, dark: Boolean,
-    snapshotForStyle: (Int) -> ModuleSettings, onSelect: (Int) -> Unit,
+    snapshotForStyle: (Int) -> ModuleSettings,
+    onSelect: (Int) -> Unit,
+    onSelectStacked: () -> Unit,
 ) {
     val styles = listOf(Prefs.STYLE_RING, Prefs.STYLE_CAPSULE)
     val labels = listOf(R.string.trio_style_ring, R.string.trio_style_capsule)
+    val stackedChosen = settings.stackMode
+    val stackedSample = remember(settings) {
+        settings.copy().also {
+            it.stackMode = true
+        }
+    }
     Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         styles.forEachIndexed { index, style ->
-            val chosen = settings.trioStyle == style
+            val chosen = !settings.stackMode && settings.mergeIcons && settings.trioStyle == style
             val sample = remember(style, settings) {
-                // The live snapshot IS this style's snapshot while it is the chosen one;
-                // reading it back out of the preferences costs a full store read on every
-                // settings write for no change.
-                if (style == settings.trioStyle) {
+                // A style tile is a sample of the 3-in-1 arrangement, independent of
+                // the stacked preset. Without this reset, selecting stacked cleared
+                // the global merge switch and every tile previewed the same
+                // out-of-ring reading.
+                val base = if (chosen) {
                     settings
                 } else {
                     settings.withComponentsFrom(snapshotForStyle(style), style)
                 }
+                base.copy().also {
+                    it.stackMode = false
+                    it.mergeIcons = true
+                }
             }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                .background(if (chosen) MiuixTheme.colorScheme.primaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh)
-                .border(if (chosen) 2.dp else 0.dp, if (chosen) MiuixTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(12.dp))
-                .semantics { selected = chosen }
-                .clickable(enabled = settings.enabled, role = Role.RadioButton) { onSelect(style) }
-                .padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            StyleTile(
+                chosen = chosen,
+                label = labels[index],
+                enabled = settings.enabled,
+                onClick = { onSelect(style) },
+            ) {
                 DrawingSmallPreview(sample, scene, dark, Modifier.fillMaxWidth().height(64.dp))
-                Text(stringResource(labels[index]), style = MiuixTheme.textStyles.footnote1,
-                    color = if (chosen) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onSurface)
             }
         }
+        StyleTile(
+            chosen = stackedChosen,
+            label = R.string.trio_style_stacked,
+            enabled = settings.enabled,
+            onClick = onSelectStacked,
+        ) {
+            DrawingSmallPreview(
+                stackedSample, scene, dark, Modifier.fillMaxWidth().height(64.dp),
+                outSignal = true,
+            )
+        }
+    }
+}
+
+/** One selectable style tile; the preview inside is supplied by the caller. */
+@Composable
+private fun RowScope.StyleTile(
+    chosen: Boolean,
+    label: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    preview: @Composable () -> Unit,
+) {
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+            .background(if (chosen) MiuixTheme.colorScheme.primaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh)
+            .border(
+                if (chosen) 2.dp else 0.dp,
+                if (chosen) MiuixTheme.colorScheme.primary else Color.Transparent,
+                RoundedCornerShape(12.dp),
+            )
+            .semantics { selected = chosen }
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        preview()
+        Text(
+            stringResource(label),
+            style = MiuixTheme.textStyles.footnote1,
+            color = if (chosen) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -927,12 +997,14 @@ private fun DrawingGlyph(
     onPressChange: (IconZones.Zone?) -> Unit,
     onEditZone: (IconZones.Zone) -> Unit,
     onEditBattery: () -> Unit,
+    onEditSignal: () -> Unit,
     onEditAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val currentPress = rememberUpdatedState(onPressChange)
     val currentEdit = rememberUpdatedState(onEditZone)
     val currentBattery = rememberUpdatedState(onEditBattery)
+    val currentSignal = rememberUpdatedState(onEditSignal)
     val currentAppearance = rememberUpdatedState(onEditAppearance)
 
     // The view the gestures interrogate. A plain holder rather than a MutableState.
@@ -964,6 +1036,7 @@ private fun DrawingGlyph(
                         // sheet, and only truly empty space opens Appearance. Requiring
                         // a long press for the zones made a normal tap look broken.
                         when {
+                            holder[0]?.isStackedReading() == true -> currentSignal.value()
                             holder[0]?.isBatteryRingAt(offset.x, offset.y) == true -> currentBattery.value()
                             else -> zoneAt(offset)?.let { currentEdit.value(it) } ?: currentAppearance.value()
                         }
