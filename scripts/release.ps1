@@ -15,9 +15,7 @@
 # 只跑脚本的话，GitHub 上能下到包、能看到 tag，但默认分支上还没有对应的提交
 # —— 版本号与 tag 不一致会让两端对不上，发布前先核一遍。
 #
-# 发布成功后会自动清理旧 release：Releases 页面只留刚发布的这一版。
-# 只删 release 记录，**tag 一律保留**（历史源码快照仍可用 tag 定位）。
-# 想保留历史 Release 就加 -KeepOldReleases。
+# 发布不会删除历史 Release：旧版本仍可下载，tag 也保留。
 #
 # 主仓发布成功后还会接着调 release-module.ps1，把同一 APK、同一份说明发到 LSPosed 模块仓
 # （Xposed-Modules-Repo/io.github.odomu.honorduo）——两个仓库必须同版本，模块页的下载链接走模块仓的
@@ -41,9 +39,6 @@ param(
 
     # 已存在同名 Release 时覆盖它（默认会报错停下）。
     [switch]$Force,
-
-    # 保留历史 Release（默认只留最新版，删旧的不删 tag）。
-    [switch]$KeepOldReleases,
 
     # 只发主仓，跳过 Xposed 模块仓（默认两边都发，保持同版本）。
     [switch]$SkipModuleRepo
@@ -168,28 +163,6 @@ function Get-GitHubToken {
     }
 }
 
-# 发布之后把仓库里的旧 Release 清掉，只留刚发布的这一版。
-# 删的只是 Release 记录：对应的 git tag 原样保留，历史源码快照依然能检出。
-function Remove-StaleReleases {
-    param(
-        [string]$ApiBase,
-        [hashtable]$Headers,
-        [int]$KeepId,
-        [string]$KeepTag
-    )
-    $all = Invoke-RestMethod -Uri "$ApiBase/releases?per_page=100" -Headers $Headers
-    $stale = @($all | Where-Object { $_.id -ne $KeepId -and -not $_.draft })
-    if ($stale.Count -eq 0) {
-        Write-Host '==> 没有需要清理的旧 Release' -ForegroundColor DarkGray
-        return
-    }
-    foreach ($r in $stale) {
-        Write-Host "==> 删除旧 Release $($r.tag_name)（tag 保留）" -ForegroundColor Yellow
-        Invoke-RestMethod -Method Delete -Uri "$ApiBase/releases/$($r.id)" -Headers $Headers | Out-Null
-    }
-    Write-Host "==> 已清理 $($stale.Count) 个旧 Release，现在只剩 $KeepTag" -ForegroundColor Green
-}
-
 $token = Get-GitHubToken
 $headers = @{
     Authorization = "token $token"
@@ -272,22 +245,13 @@ $uploaded = Invoke-RestMethod -Method Post `
 Write-Host "==> 已上传 $($uploaded.name)  $($uploaded.size) B" -ForegroundColor Green
 Write-Host "==> $($uploaded.browser_download_url)" -ForegroundColor Green
 
-# ---- 清理旧 Release ----------------------------------------------------------
-
-# 新版本已经落盘、传完之后才做：清理失败也绝不会影响这次的发布成果。
-if ($KeepOldReleases) {
-    Write-Host '==> -KeepOldReleases：保留历史 Release' -ForegroundColor Yellow
-} else {
-    Remove-StaleReleases -ApiBase $api -Headers $headers -KeepId $release.id -KeepTag $tag
-}
-
 # ---- Xposed 模块仓 ------------------------------------------------------------
 
 # 主仓发完必须把同一 APK、同一份说明发到 LSPosed 模块仓：模块页的下载链接走模块仓的
 # Release，两个仓库版本一旦错开，从模块页进来的用户就会装到旧版。release-module.ps1
-# 自己负责校验 badging、上传 asset、同步 module-README.md、清理模块仓旧 Release。
+# 自己负责校验 badging、上传 asset、同步 module-README.md；旧 Release 一律保留。
 #
-# -Force / -KeepOldReleases 原样传递，两个仓库的覆盖与保留语义保持一致。
+# -Force 原样传递，两个仓库的覆盖语义保持一致。
 # 这一步失败不会撤回主仓的 Release；说明为空时模块仓会拒绝发布 —— LSPosed 规范要求
 # Release 正文就是 changelog，所以发版必须带 -Notes 或 -NotesFile。
 if ($SkipModuleRepo) {
@@ -302,9 +266,8 @@ if ($SkipModuleRepo) {
         Apk         = $target
         TagName     = $tag
     }
-    if ($Notes)           { $moduleArgs.Notes = $Notes }
-    if ($Force)           { $moduleArgs.Force = $true }
-    if ($KeepOldReleases) { $moduleArgs.KeepOldReleases = $true }
+    if ($Notes) { $moduleArgs.Notes = $Notes }
+    if ($Force) { $moduleArgs.Force = $true }
     try {
         & (Join-Path $PSScriptRoot 'release-module.ps1') @moduleArgs
     } catch {

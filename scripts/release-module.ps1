@@ -23,9 +23,9 @@
 #   .\scripts\release-module.ps1 ... -DryRun     # validate badging only, create nothing
 #   .\scripts\release-module.ps1 ... -SkipReadme # do not touch the module repo README
 #
-# After a successful publish this deletes every other release in the module repo,
-# so the repo always shows exactly one version -- the same "only the newest
-# release" policy release.ps1 applies to the main repo. Tags are left alone.
+# Previous releases are kept: the module repo is also the version history users
+# scroll through, so publishing must never remove an older version. Tags are
+# left alone.
 #
 # The module repo's README.md IS published from .\module-README.md (tracked in
 # this repo) so the published copy cannot drift away from the source. Pass
@@ -46,7 +46,6 @@ param(
     [string]$NotesFile,
     [switch]$DryRun,
     [switch]$Force,
-    [switch]$KeepOldReleases,
     [switch]$SkipReadme
 )
 
@@ -150,28 +149,6 @@ function Invoke-RestMethodWithRetry {
 }
 
 
-# The module repo must show exactly one version: delete every release except the
-# one just published. Only the release records go away; the tags stay.
-function Remove-StaleReleases {
-    param(
-        [string]$ApiBase,
-        [hashtable]$Headers,
-        [int]$KeepId,
-        [string]$KeepTag
-    )
-    $all = Invoke-RestMethodWithRetry -Uri "$ApiBase/releases?per_page=100" -Headers $Headers
-    $stale = @($all | Where-Object { $_.id -ne $KeepId -and -not $_.draft })
-    if ($stale.Count -eq 0) {
-        Write-Host '==> no stale releases to remove' -ForegroundColor DarkGray
-        return
-    }
-    foreach ($r in $stale) {
-        Write-Host "==> deleting stale release $($r.tag_name) (tag kept)" -ForegroundColor Yellow
-        Invoke-RestMethodWithRetry -Method Delete -Uri "$ApiBase/releases/$($r.id)" -Headers $Headers | Out-Null
-    }
-    Write-Host "==> removed $($stale.Count) stale release(s); only $KeepTag remains" -ForegroundColor Green
-}
-
 # ---- validate the apk --------------------------------------------------------
 
 if (-not (Test-Path $Apk)) { throw "apk not found: $Apk" }
@@ -266,11 +243,5 @@ Write-Host "==> $($uploaded.browser_download_url)" -ForegroundColor Green
 
 # README is tracked and pushed via git; do not create duplicate commits via Contents API.
 
-# Run last, so a cleanup failure can never undo a successful publish.
-if ($KeepOldReleases) {
-    Write-Host '==> -KeepOldReleases: keeping the previous releases' -ForegroundColor Yellow
-} else {
-    Remove-StaleReleases -ApiBase $api -Headers $headers -KeepId $release.id -KeepTag $Tag
-}
-
+Write-Host '==> previous releases kept; the new release is additive.' -ForegroundColor DarkGray
 Write-Host '==> still required for listing: the repo DESCRIPTION must be set by hand in the web UI.'
